@@ -19,8 +19,10 @@ import {
   replaceStep,
   setCondition,
   setFailurePolicy,
+  setFixedModel,
   setInputSource,
   setMessage,
+  setModelNeeds,
   setOutputFormat,
   setOutputPath,
   setPromptText,
@@ -51,6 +53,7 @@ import {
   sourceChoices,
   type Choice,
 } from "../forms";
+import type { ModelSummary } from "../api/types";
 import { titleOf } from "../problems";
 import { modelPath, nameOf, searchOf } from "../models";
 import { useList, useMatching, useModels } from "../queries";
@@ -554,7 +557,13 @@ const MATCHING_DELAY_MS = 250;
  * stand, as Azathoth matches them, and how many more the providers serve,
  * with a link to the catalog filtered as near to its needs as it can be.
  */
-function Matches({ requirements }: { readonly requirements: JsonObject }) {
+function Matches({
+  requirements,
+  onFix,
+}: {
+  readonly requirements: JsonObject;
+  readonly onFix: (model: ModelSummary) => void;
+}) {
   const asked = useDebounced(requirements, MATCHING_DELAY_MS);
   const matched = useMatching(asked);
   const models = useModels();
@@ -598,6 +607,31 @@ function Matches({ requirements }: { readonly requirements: JsonObject }) {
           {more > 0 && <li className={styles.quiet}>and {more} more</li>}
         </ul>
       )}
+      {local.length > 0 && (
+        <Field label="Or always use one of them">
+          {(field) => (
+            <select
+              id={field}
+              className={styles.select}
+              value=""
+              onChange={(event) => {
+                const model = local.find((each) => each.identifier === event.target.value);
+
+                if (model !== undefined) {
+                  onFix(model);
+                }
+              }}
+            >
+              <option value="">Whichever meets these needs</option>
+              {local.map((model) => (
+                <option key={model.identifier} value={model.identifier}>
+                  {nameOf(model)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       {elsewhere > 0 ? (
         <InstanceLink className={styles.catalogLink} to={catalog}>
           {elsewhere === 1
@@ -610,6 +644,49 @@ function Matches({ requirements }: { readonly requirements: JsonObject }) {
         )
       )}
     </div>
+  );
+}
+
+/**
+ * Which model a step always runs on, chosen from the local portfolio: the
+ * one it runs on now first, whether or not the portfolio holds it.
+ */
+function FixedChoice({
+  identifier,
+  onFix,
+}: {
+  readonly identifier: string | null;
+  readonly onFix: (model: ModelSummary) => void;
+}) {
+  const models = useModels();
+  const held = (models.data?.items ?? []).filter((model) => model.authorized);
+  const listed = identifier === null || held.some((model) => model.identifier === identifier);
+
+  return (
+    <Field label="Always use">
+      {(field) => (
+        <select
+          id={field}
+          className={styles.select}
+          value={identifier ?? ""}
+          onChange={(event) => {
+            const model = held.find((each) => each.identifier === event.target.value);
+
+            if (model !== undefined) {
+              onFix(model);
+            }
+          }}
+        >
+          {identifier === null && <option value="">No model yet</option>}
+          {identifier !== null && !listed && <option value={identifier}>{identifier}</option>}
+          {held.map((model) => (
+            <option key={model.identifier} value={model.identifier}>
+              {nameOf(model)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 
@@ -640,10 +717,14 @@ function Fixed({ identifier }: { readonly identifier: string }) {
 function Model({ editing }: { readonly editing: Editing }) {
   const { id, step, change } = editing;
   const selection = asObject(asObject(step.specification).model_selection);
+  const fix = (model: ModelSummary): void => {
+    change((current) => setFixedModel(current, id, model));
+  };
 
   if (!isObject(selection.requirements)) {
     const provider = asText(selection.provider);
     const model = asText(selection.model);
+    const identifier = provider !== null && model !== null ? `${provider}/${model}` : null;
 
     return (
       <Section title="Its model">
@@ -652,7 +733,17 @@ function Model({ editing }: { readonly editing: Editing }) {
             ? "It names no model, nor what one needs."
             : `Always ${model}${provider === null ? "" : `, from ${provider}`}.`}
         </p>
-        {provider !== null && model !== null && <Fixed identifier={`${provider}/${model}`} />}
+        {identifier !== null && <Fixed identifier={identifier} />}
+        <FixedChoice identifier={identifier} onFix={fix} />
+        <button
+          type="button"
+          className={styles.makeResult}
+          onClick={() => {
+            change((current) => setModelNeeds(current, id));
+          }}
+        >
+          Choose by needs instead
+        </button>
       </Section>
     );
   }
@@ -665,7 +756,7 @@ function Model({ editing }: { readonly editing: Editing }) {
 
   return (
     <Section title="Its model needs">
-      <Matches requirements={requirements} />
+      <Matches requirements={requirements} onFix={fix} />
       <fieldset className={styles.checks}>
         <legend className="visually-hidden">Capabilities</legend>
         {CAPABILITIES.map(([capability, label]) => (
