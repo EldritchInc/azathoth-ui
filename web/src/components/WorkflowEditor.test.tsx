@@ -509,6 +509,22 @@ describe("NewWorkflow", () => {
     expect(await screen.findByRole("heading", { name: "1 thing to fix" })).toBeInTheDocument();
   });
 
+  it("stays open on a new workflow when one of its steps is chosen", async () => {
+    open("/workflows/new");
+
+    expect(await screen.findByDisplayValue("New workflow")).toBe(nameField());
+
+    fireEvent.click(screen.getByRole("group", { name: "Answer" }));
+
+    expect(await screen.findByRole("complementary", { name: "Step: Answer" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Address")).toHaveTextContent(
+      `/workflows/${uuid(101)}/edit?step=${uuid(102)}`,
+    );
+    expect(screen.queryByText("No workflow at this address")).toBeNull();
+    expect(nameField()).toHaveValue("New workflow");
+    expect(status()).toHaveTextContent("Unsaved changes, kept in this browser");
+  });
+
   it("goes back to the list when a new workflow is discarded", async () => {
     open("/workflows/new");
 
