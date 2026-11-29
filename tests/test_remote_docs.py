@@ -120,7 +120,7 @@ def test_the_readme_says_what_the_editor_does_on_a_remote() -> None:
 
 
 def test_the_changelog_cites_the_decision() -> None:
-    entry = text(CHANGELOG).split("\n## ", 2)[1]
+    entry = text(CHANGELOG).split("\n## 1.6.0\n", 1)[1].split("\n## ", 1)[0]
 
     assert f"({LINK})" in entry
     assert "/permissions" in entry
@@ -155,7 +155,7 @@ def test_the_token_command_decision_amends_0016_and_is_listed() -> None:
 
 def test_the_readme_and_changelog_say_a_remotes_token_may_come_from_a_command() -> None:
     readme = flat(README)
-    entry = text(CHANGELOG).split("\n## ", 2)[1]
+    entry = text(CHANGELOG).split("\n## 1.6.0\n", 1)[1].split("\n## ", 1)[0]
 
     assert f"([ADR 0017]({COMMAND_LINK}))" in readme
     assert "--token-command" in readme

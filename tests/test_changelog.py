@@ -19,6 +19,19 @@ def test_the_first_entry_is_this_release() -> None:
     assert "Unreleased" not in headings()
 
 
+def test_the_patch_release_says_what_it_fixes_and_records_choosing_a_model() -> None:
+    text = CHANGELOG.read_text(encoding="utf-8")
+    entry = " ".join(text.split("\n## 1.6.1\n", 1)[1].split("\n## ", 1)[0].split())
+
+    assert "No workflow at this address" in entry
+    assert "Or always use one of them" in entry
+    assert "Choose by needs instead" in entry
+    assert (
+        "https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/"
+        "0018-choosing-a-steps-model.md"
+    ) in entry
+
+
 def test_the_first_release_says_nothing_of_pre_releases() -> None:
     text = CHANGELOG.read_text(encoding="utf-8")
 

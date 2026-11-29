@@ -7,6 +7,7 @@ import {
   addStep,
   asList,
   asObject,
+  DEFAULT_REQUIREMENTS,
   setStepName,
   stepsOf,
   type JsonObject,
@@ -267,6 +268,53 @@ describe("StepForm for a prompt step", () => {
     expect(
       screen.getByText(/is served now\. It isn't in your local portfolio/),
     ).toBeInTheDocument();
+  });
+
+  it("always uses one model of the portfolio that meets its needs, once it is chosen", async () => {
+    const { step } = open(SUMMARIZE);
+
+    type(
+      await screen.findByRole("combobox", { name: "Or always use one of them" }),
+      LARGE_MODEL.identifier,
+    );
+
+    expect(asObject(step().specification).model_selection).toEqual({
+      provider: "openrouter",
+      model: "acme/large",
+    });
+    expect(screen.getByText("Always acme/large, from openrouter.")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Vision" })).toBeNull();
+  });
+
+  it("changes the one model a step always uses to another in the local portfolio", async () => {
+    const { step } = open(SUMMARIZE, fixedTo("openrouter", "acme/gone"));
+    expect(await screen.findByRole("option", { name: "Acme Large" })).toBeInTheDocument();
+
+    const always = screen.getByRole<HTMLSelectElement>("combobox", { name: "Always use" });
+
+    expect(always).toHaveValue("openrouter/acme/gone");
+    expect([...always.options].map((option) => option.textContent)).toEqual([
+      "openrouter/acme/gone",
+      "Acme Large",
+    ]);
+
+    type(always, LARGE_MODEL.identifier);
+
+    expect(asObject(step().specification).model_selection).toEqual({
+      provider: "openrouter",
+      model: "acme/large",
+    });
+  });
+
+  it("goes back to choosing its model by needs, from the needs a new step has", () => {
+    const { step } = open(SUMMARIZE, fixedTo("openrouter", "acme/large"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose by needs instead" }));
+
+    expect(asObject(step().specification).model_selection).toEqual({
+      requirements: DEFAULT_REQUIREMENTS,
+    });
+    expect(screen.getByRole("checkbox", { name: "Vision" })).not.toBeChecked();
   });
 
   it("says when the one model a step always runs on is not served", async () => {

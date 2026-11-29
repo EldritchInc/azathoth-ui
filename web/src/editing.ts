@@ -518,6 +518,26 @@ export function setRequirements(document: JsonObject, id: string, change: JsonOb
   });
 }
 
+/** Returns the document with a prompt step always running on one model, as Azathoth names it. */
+export function setFixedModel(
+  document: JsonObject,
+  id: string,
+  model: { readonly provider: string; readonly model: string },
+): JsonObject {
+  return updateSpecification(document, id, (specification) => ({
+    ...specification,
+    model_selection: { provider: model.provider, model: model.model },
+  }));
+}
+
+/** Returns the document with a prompt step choosing its model by its needs, as a new step does. */
+export function setModelNeeds(document: JsonObject, id: string): JsonObject {
+  return updateSpecification(document, id, (specification) => ({
+    ...specification,
+    model_selection: { requirements: DEFAULT_REQUIREMENTS },
+  }));
+}
+
 /** Returns the document with the tool a tool step runs changed. */
 export function setTool(
   document: JsonObject,

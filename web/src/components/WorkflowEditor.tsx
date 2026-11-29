@@ -657,7 +657,13 @@ function Editor({
 export function WorkflowEditor() {
   const { id = "" } = useParams();
   const location = useLocation();
-  const offered = documentFrom(location.state as unknown);
+  // A new workflow's document is handed over in the location's state, which
+  // the next change of address drops, as choosing a step does. It is kept
+  // for as long as the editor stays on that workflow, which Azathoth has
+  // never seen until it is saved.
+  const [handed] = useState(() => ({ id, document: documentFrom(location.state as unknown) }));
+  const offered =
+    documentFrom(location.state as unknown) ?? (handed.id === id ? handed.document : null);
   const [stored] = useState(() => readDraft(browserStorage(), id));
   const detail = useDetail("workflows", { id }, null);
   const latest = detail.data ?? null;

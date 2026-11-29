@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.1
+
+Fixes to composing a workflow in the editor, for Azathoth 1.6.
+
+- Choosing a step of a new workflow, before it was ever saved, showed "No
+  workflow at this address" in place of the editor, until the workflow was
+  opened again from Unsaved drafts. Choosing a step changes the address,
+  which dropped the document the editor had been handed; the editor now
+  keeps it for as long as it stays on that workflow.
+- A step choosing its model by its needs can be made to always use one of
+  the local portfolio's models that meet them, from "Or always use one of
+  them" under its matches. A step that always uses one model can be
+  changed to another with "Always use", or made to choose by its needs
+  again, from a new step's needs, with "Choose by needs instead". Each is
+  one edit, undone as one.
+- [ADR 0018](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0018-choosing-a-steps-model.md)
+  records how a step's model is chosen in the editor, and why only the
+  local portfolio's models are offered.
+
 ## 1.6.0
 
 The editor for Azathoth 1.6, which works on any remote as it does on its
