@@ -32,6 +32,26 @@ def test_the_patch_release_says_what_it_fixes_and_records_choosing_a_model() -> 
     ) in entry
 
 
+def test_the_finding_release_says_what_it_adds_and_records_it() -> None:
+    text = CHANGELOG.read_text(encoding="utf-8")
+    entry = " ".join(text.split("\n## 1.6.2\n", 1)[1].split("\n## ", 1)[0].split())
+
+    for words in (
+        "Only workflows nothing else calls",
+        "Called by",
+        "with the same steps",
+        "Runs the workflow",
+        "Fit View",
+        "Compact",
+        "uvx azathoth-ui",
+    ):
+        assert words in entry, words
+    assert (
+        "https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/"
+        "0019-finding-the-way-among-many-workflows.md"
+    ) in entry
+
+
 def test_the_first_release_says_nothing_of_pre_releases() -> None:
     text = CHANGELOG.read_text(encoding="utf-8")
 
