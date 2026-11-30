@@ -356,6 +356,39 @@ export function uuid(number: number): string {
  * of the workflow's input, and a prompt step that summarizes it when there
  * is any, whose summary is the result.
  */
+/** The workflow a mapping workflow runs once for each item (ADR 0019). */
+export const CHILD_ID = uuid(70);
+
+/** A workflow whose one step runs another once for each item of its input, as map_workflow does. */
+export const MAPPING_DOCUMENT: JsonObject = {
+  metadata: { id: uuid(71), name: "count each", description: "Count each text.", version: "1.0.0" },
+  steps: [
+    {
+      id: "mapper",
+      specification: {
+        requirement: { name: "map_workflow", version: "1.0.0", runtime: "process" },
+      },
+      inputs: [
+        {
+          name: "settings",
+          source: {
+            value: {
+              workflow_id: CHILD_ID,
+              max_items: 10,
+              max_concurrency: 6,
+              child_timeout_seconds: 60,
+              budget_seconds: 90,
+            },
+          },
+        },
+        { name: "items", source: { event_type: "workflow.input.received", field_name: "input" } },
+      ],
+      outputs: [{ name: "results", path: ["results"] }],
+    },
+  ],
+  result: { producer_step_id: "mapper", name: "results" },
+};
+
 export const VALID_DOCUMENT: JsonObject = {
   metadata: {
     id: uuid(1),

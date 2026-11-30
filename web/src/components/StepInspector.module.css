@@ -231,3 +231,21 @@
     animation: none;
   }
 }
+
+.call {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.settings,
+.missing {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.childSteps {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}

@@ -1,10 +1,12 @@
 import { use, type ReactNode } from "react";
 
-import type { StepView } from "../documents";
+import { describeWorkflow, type CallView, type StepView } from "../documents";
 import { stepNode, type GraphNode, type WorkflowGraph } from "../graph";
 import { connections, type Connection } from "../paths";
+import { useDetail } from "../queries";
 import { keptStepRun } from "../running";
 import { ComposingContext } from "./composing";
+import { InstanceLink } from "./InstanceLink";
 import { RunningContext } from "./runningContext";
 import styles from "./StepInspector.module.css";
 import { StepForm } from "./StepForm";
@@ -22,6 +24,66 @@ function Section({ title, children }: { readonly title: string; readonly childre
       <h4 className={styles.sectionTitle}>{title}</h4>
       {children}
     </section>
+  );
+}
+
+/** How many of a workflow's steps a step that runs it names before it counts the rest. */
+const NAMED_STEPS = 8;
+
+/**
+ * A workflow a step runs: its name, linked to its page, what the step's
+ * settings say of how it runs it, and its steps (ADR 0019).
+ */
+function CalledWorkflow({ call }: { readonly call: CallView }) {
+  const detail = useDetail("workflows", { id: call.workflow }, null);
+  const name = detail.data?.name ?? call.workflow;
+  const titles =
+    detail.data === undefined
+      ? []
+      : describeWorkflow(detail.data.document).steps.map((step) => step.title);
+  const more = titles.length - NAMED_STEPS;
+
+  return (
+    <li className={styles.call}>
+      {detail.isError ? (
+        <span className={styles.missing}>
+          {call.workflow}, which this instance doesn&apos;t hold
+        </span>
+      ) : (
+        <InstanceLink
+          className={styles.jump}
+          to={`/workflows/${encodeURIComponent(call.workflow)}`}
+        >
+          {name}
+        </InstanceLink>
+      )}
+      {call.settings.length > 0 && (
+        <span className={styles.settings}>{call.settings.join(", ")}</span>
+      )}
+      {titles.length > 0 && (
+        <ol className={styles.childSteps} aria-label={`Steps of ${name}`}>
+          {titles.slice(0, NAMED_STEPS).map((title, index) => (
+            <li key={`${String(index)}-${title}`}>{title}</li>
+          ))}
+          {more > 0 && <li className={styles.settings}>and {more} more</li>}
+        </ol>
+      )}
+    </li>
+  );
+}
+
+function Calls({ calls }: { readonly calls: readonly CallView[] }) {
+  if (calls.length === 0) {
+    return null;
+  }
+  return (
+    <Section title={calls.length === 1 ? "Runs the workflow" : "Runs the workflows"}>
+      <ul className={styles.chips}>
+        {calls.map((call) => (
+          <CalledWorkflow key={call.workflow} call={call} />
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -184,6 +246,7 @@ export function StepInspector({
     return (
       <aside className={styles.inspector} aria-label={`Step: ${step.title}`}>
         {header}
+        <Calls calls={step.calls} />
         <StepForm composing={composing} id={step.id} />
         <Joined title="Leads to" joined={to} leading onSelect={onSelect} />
       </aside>
@@ -198,6 +261,7 @@ export function StepInspector({
       {running !== null && (
         <StepRunPanel run={running.get(step.id) ?? keptStepRun(undefined)} title={step.title} />
       )}
+      <Calls calls={step.calls} />
       <Joined title="Comes from" joined={from} leading={false} onSelect={onSelect} />
       {constants.length > 0 && (
         <Section title="Constants">

@@ -46,6 +46,7 @@ describe("readStepsView", () => {
   it("keeps to what the person chose, whatever the window", () => {
     expect(readStepsView(storageWith({ [STEPS_VIEW_KEY]: "graph" }), true)).toBe("graph");
     expect(readStepsView(storageWith({ [STEPS_VIEW_KEY]: "outline" }), false)).toBe("outline");
+    expect(readStepsView(storageWith({ [STEPS_VIEW_KEY]: "compact" }), false)).toBe("compact");
   });
 
   it("chooses by the window when the storage holds nothing it knows or cannot be read", () => {

@@ -418,3 +418,36 @@
   background: var(--amber-wash);
   color: var(--amber);
 }
+
+.compact {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.line {
+  border-bottom: 1px solid var(--line);
+}
+
+.line[data-current="true"] {
+  background: var(--surface);
+}
+
+.lineSummary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.45rem 0.25rem;
+  cursor: pointer;
+}
+
+.lineTitle {
+  font-weight: 600;
+}
+
+.lineKind {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}

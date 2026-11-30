@@ -1,9 +1,15 @@
 import { useId, useState, type ReactNode } from "react";
 
-import { isBenchmarkSummary, isToolSummary, type Revision, type Summary } from "../api/types";
+import {
+  isBenchmarkSummary,
+  isToolSummary,
+  type Revision,
+  type Summary,
+  type WorkflowVariant,
+} from "../api/types";
 import { DESCRIPTIONS, detailPath, matches, type Kind } from "../kinds";
 import { useImporter } from "../importing";
-import { useList } from "../queries";
+import { useList, useWorkflowLinks } from "../queries";
 import buttons from "./Buttons.module.css";
 import { Command } from "./Command";
 import styles from "./ComponentList.module.css";
@@ -54,6 +60,69 @@ function RevisionCell({ revision }: { readonly revision: Revision }) {
   );
 }
 
+/** How many workflows a cell of calls names before it counts the rest. */
+const NAMED_CALLS = 3;
+
+/** The workflows one workflow calls, or is called by, each linking to its page (ADR 0019). */
+function CallsCell({
+  ids,
+  names,
+}: {
+  readonly ids: readonly string[];
+  readonly names: ReadonlyMap<string, string>;
+}) {
+  if (ids.length === 0) {
+    return null;
+  }
+
+  const more = ids.length - NAMED_CALLS;
+
+  return (
+    <span className={styles.calls}>
+      {ids.slice(0, NAMED_CALLS).map((id) => (
+        <InstanceLink key={id} className={styles.link} to={`/workflows/${id}`}>
+          {names.get(id) ?? id}
+        </InstanceLink>
+      ))}
+      {more > 0 && <span className={styles.more}>and {more} more</span>}
+    </span>
+  );
+}
+
+/**
+ * What a workflow with variants says under its name: the models it always
+ * uses, and on the first of its group, how many more have the same steps,
+ * with a button that shows or hides them (ADR 0019).
+ */
+function Variant({
+  models,
+  more,
+  open,
+  onToggle,
+}: {
+  readonly models: readonly string[] | undefined;
+  readonly more: number;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
+  if (models === undefined) {
+    return null;
+  }
+
+  return (
+    <span className={styles.variant}>
+      {models.length > 0 && <span>Always uses {models.join(", ")}</span>}
+      {more > 0 && (
+        <button type="button" className={styles.clear} aria-expanded={open} onClick={onToggle}>
+          {open
+            ? `Hide the ${String(more)} with the same steps`
+            : `+${String(more)} more with the same steps`}
+        </button>
+      )}
+    </span>
+  );
+}
+
 /** Rows that stand in for a list while it loads. */
 export function Skeleton({ label }: { readonly label: string }) {
   return (
@@ -74,6 +143,72 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
   const list = useList(kind);
   const [filter, setFilter] = useState("");
   const filterId = useId();
+  const links = useWorkflowLinks(kind === "workflows");
+  const [topOnly, setTopOnly] = useState(true);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const calls = new Map((links.data?.items ?? []).map((link) => [link.workflow_id, link.calls]));
+  const groups = new Map<string, readonly WorkflowVariant[]>();
+
+  for (const group of kind === "workflows" ? (links.data?.variants ?? []) : []) {
+    for (const variant of group) {
+      groups.set(variant.workflow_id, group);
+    }
+  }
+  const callers = new Map<string, string[]>();
+
+  for (const [caller, called] of calls) {
+    for (const id of called) {
+      callers.set(id, [...(callers.get(id) ?? []), caller]);
+    }
+  }
+
+  const linked = kind === "workflows" && calls.size > 0;
+  const narrowed = linked && topOnly && filter.trim() === "";
+  const names = new Map((list.data ?? []).map((summary) => [summary.id, summary.name]));
+  const visible = (summary: Summary): boolean =>
+    matches(summary, filter) && !(narrowed && callers.has(summary.id));
+  const grouped = filter.trim() === "";
+  const keyOf = (id: string): string | undefined => groups.get(id)?.[0]?.workflow_id;
+  const modelsOf = (id: string): readonly string[] | undefined =>
+    groups.get(id)?.find((each) => each.workflow_id === id)?.models;
+  const listed = (list.data ?? []).filter(visible);
+  const firsts = new Map<string, string>();
+  const others = new Map<string, number>();
+
+  for (const summary of listed) {
+    const key = keyOf(summary.id);
+
+    if (key !== undefined) {
+      if (firsts.has(key)) {
+        others.set(key, (others.get(key) ?? 0) + 1);
+      } else {
+        firsts.set(key, summary.id);
+      }
+    }
+  }
+
+  // A workflow with variants is listed once, the rest of its group under it
+  // until they are shown; typing a filter lists every workflow it matches.
+  const rowsShown = listed.filter((summary) => {
+    const key = keyOf(summary.id);
+
+    return !grouped || key === undefined || firsts.get(key) === summary.id || opened.has(key);
+  });
+  const moreUnder = (id: string): number => {
+    const key = keyOf(id);
+
+    return grouped && key !== undefined && firsts.get(key) === id ? (others.get(key) ?? 0) : 0;
+  };
+  const toggle = (key: string): void => {
+    setOpened((current) => {
+      const next = new Set(current);
+
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      return next;
+    });
+  };
   const plural = description.title.toLowerCase();
   const columns = COUNT_COLUMNS[kind];
   const importer = useImporter(kind);
@@ -101,7 +236,7 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
       </div>
     );
   } else {
-    const shown = list.data.filter((summary) => matches(summary, filter));
+    const shown = rowsShown;
 
     body =
       shown.length === 0 ? (
@@ -129,6 +264,12 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
                   {column.header}
                 </th>
               ))}
+              {linked && (
+                <>
+                  <th scope="col">Calls</th>
+                  <th scope="col">Called by</th>
+                </>
+              )}
               <th scope="col" className={styles.number}>
                 Revision
               </th>
@@ -145,6 +286,14 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
                       {summary.name}
                     </InstanceLink>
                     <span className={styles.description}>{summary.description}</span>
+                    <Variant
+                      models={modelsOf(summary.id)}
+                      more={moreUnder(summary.id)}
+                      open={opened.has(keyOf(summary.id) ?? "")}
+                      onToggle={() => {
+                        toggle(keyOf(summary.id) ?? "");
+                      }}
+                    />
                   </div>
                 </td>
                 <td className={styles.version} data-label="Version">
@@ -155,6 +304,16 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
                     {column.cell(summary)}
                   </td>
                 ))}
+                {linked && (
+                  <>
+                    <td data-label="Calls">
+                      <CallsCell ids={calls.get(summary.id) ?? []} names={names} />
+                    </td>
+                    <td data-label="Called by">
+                      <CallsCell ids={callers.get(summary.id) ?? []} names={names} />
+                    </td>
+                  </>
+                )}
                 <td className={styles.number} data-label="Revision">
                   <RevisionCell revision={summary.revision} />
                 </td>
@@ -170,7 +329,7 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
   }
 
   const total = list.data?.length ?? 0;
-  const shownCount = list.data?.filter((summary) => matches(summary, filter)).length ?? 0;
+  const shownCount = rowsShown.length;
 
   return (
     <DropZone kind={kind} onFiles={importFiles}>
@@ -244,8 +403,20 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
                 setFilter(event.target.value);
               }}
             />
+            {linked && (
+              <label className={styles.topOnly}>
+                <input
+                  type="checkbox"
+                  checked={topOnly}
+                  onChange={(event) => {
+                    setTopOnly(event.target.checked);
+                  }}
+                />
+                Only workflows nothing else calls
+              </label>
+            )}
             <p className={styles.count} aria-live="polite">
-              {filter.trim() === ""
+              {shownCount === total && filter.trim() === ""
                 ? `${String(total)} ${total === 1 ? description.singular : plural}`
                 : `${String(shownCount)} of ${String(total)}`}
             </p>

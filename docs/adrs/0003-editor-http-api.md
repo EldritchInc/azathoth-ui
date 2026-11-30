@@ -54,6 +54,7 @@ The table names each at the editor's own instance.
 | `POST /api/tools/from-mcp` | The document of a tool an MCP server serves, from `{"tool"}` and exactly one of `"url"` and `"command"`, with `"authorization"`, `"grants"` and `"timeout_seconds"` optional; nothing is imported ([ADR 0015](0015-the-catalog-in-the-editor.md)) |
 | `GET /api/tools/{id}/usage` | Where a tool, in any of its versions, is configured, in production and in runs |
 | `GET /api/model-usage?identifier=` | Where one exact model is configured, in production and in runs |
+| `GET /api/workflow-links` | Each workflow that calls others, with the workflows its steps name, and each group of workflows with the same steps, with the models each always uses ([ADR 0019](0019-finding-the-way-among-many-workflows.md)) |
 | `GET /api/goals` | Every goal, in import order |
 | `GET /api/goals/{id}` | One goal, with its success criteria, constraints and document |
 | `POST /api/goals/import` | Imports a goal document: 201, or 200 for the goal already kept, unchanged |

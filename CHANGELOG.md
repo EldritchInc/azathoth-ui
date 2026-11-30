@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.6.2
+
+Finding the way among many workflows, for Azathoth 1.6. An instance that
+composes small workflows into larger ones, with a copy of several for each
+model tried, soon holds many; this release is for it.
+
+- The Workflows page says which workflows call which, read from their
+  documents: a step that names a workflow the instance holds, by its ID,
+  anywhere in it, calls it, as `map_workflow`, `loop_workflow` and
+  `run_workflow` name their child. Calls and Called by columns link each
+  way, and the page opens on "Only workflows nothing else calls"; a filter
+  still finds every workflow. `GET {instance}/workflow-links` answers it.
+- Workflows whose steps are the same but for the models they always use,
+  their ids and what they say as they run are listed once, saying under
+  each the models it always uses, with "+N more with the same steps" to show
+  the rest.
+- A step that runs a workflow says so, under "Runs the workflow": its name,
+  linked to its page, its steps, and the step's settings in words, such as
+  "up to 10 items, 6 at a time, 60 s each, 90 s in all".
+- The graph zooms out as far as a workflow needs to be seen whole, so Fit
+  View shows a long chain of steps; it still opens at the workflow's start.
+- Steps can be shown Compact, one to a line, each opening to its details,
+  beside the graph and the outline.
+- The README runs the editor with `uvx azathoth-ui`, installing nothing
+  first, and says it needs Azathoth 1.6.
+- [ADR 0019](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0019-finding-the-way-among-many-workflows.md)
+  records how the editor finds its way among many workflows.
+
 ## 1.6.1
 
 Fixes to composing a workflow in the editor, for Azathoth 1.6.

@@ -43,6 +43,7 @@ import {
   edgePath,
   flowEdges,
   flowNodes,
+  minimumZoom,
   openingNodes,
   viewportOn,
   type Detail,
@@ -747,7 +748,7 @@ export function StepsGraph({
               zoomOnScroll={false}
               panOnScroll={false}
               preventScrolling={false}
-              minZoom={0.2}
+              minZoom={minimumZoom(graph, { width, height })}
               maxZoom={1.75}
               onlyRenderVisibleElements={graph.nodes.length > VISIBLE_ONLY_AFTER}
               fitView={openedAt === undefined}

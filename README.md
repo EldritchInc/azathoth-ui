@@ -4,7 +4,7 @@ A local editor for [Azathoth](https://github.com/EldritchInc/azathoth)
 workflows, served on your own computer and opened in your browser.
 
 The editor keeps an Azathoth instance of its own, and drives it only through
-Azathoth's public service API, `azathoth.api`, and needs Azathoth 1.5.
+Azathoth's public service API, `azathoth.api`, and needs Azathoth 1.6.
 
 ## Installing it
 
@@ -16,9 +16,18 @@ shows for Azathoth, with Python 3.11 or newer:
 python -m pip install azathoth-ui
 ```
 
-pip brings Azathoth 1.5 with it, from PyPI. It brings Azathoth's support for
+pip brings Azathoth 1.6 with it, from PyPI. It brings Azathoth's support for
 tools that MCP servers serve too, so the editor makes and calls them with
 nothing more to install.
+
+Or run it with [uv](https://docs.astral.sh/uv/), installing nothing first:
+
+```bash
+uvx azathoth-ui
+```
+
+uv keeps the editor and Azathoth in an environment of its own, and runs the
+latest release each time.
 
 ## Running it
 

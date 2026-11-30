@@ -1,12 +1,12 @@
 /**
- * How the editor shows a workflow's steps: as a graph to pan and zoom, or as
- * an outline to read down.
+ * How the editor shows a workflow's steps: as a graph to pan and zoom, as an
+ * outline to read down, or compact, one step to a line (ADR 0019).
  *
  * It shows the graph unless the window is phone-narrow, and remembers what
  * the person chooses in this browser.
  */
 
-export type StepsView = "graph" | "outline";
+export type StepsView = "graph" | "outline" | "compact";
 
 export const STEPS_VIEW_KEY = "azathoth-ui.steps-view";
 
@@ -27,7 +27,7 @@ export function readStepsView(storage: Storage | null, narrow: boolean): StepsVi
   try {
     const value = storage?.getItem(STEPS_VIEW_KEY) ?? null;
 
-    if (value === "graph" || value === "outline") {
+    if (value === "graph" || value === "outline" || value === "compact") {
       return value;
     }
   } catch {

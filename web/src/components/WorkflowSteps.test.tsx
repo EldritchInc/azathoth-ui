@@ -2,9 +2,21 @@ import { fireEvent, render, screen, within, type RenderResult } from "@testing-l
 import { MemoryRouter, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { describeWorkflow } from "../documents";
 import { stepsOf, type JsonObject } from "../editing";
 import { NARROW_QUERY, STEPS_VIEW_KEY } from "../stepsView";
-import { LAYERED_DOCUMENT, REVIEW_DOCUMENT, TRIAGE_DOCUMENT, uuid } from "../test/documents";
+import {
+  CHILD_ID,
+  LAYERED_DOCUMENT,
+  MAPPING_DOCUMENT,
+  REVIEW_DOCUMENT,
+  TRIAGE_DOCUMENT,
+  uuid,
+  VALID_DOCUMENT,
+  WORKFLOW_DETAIL,
+} from "../test/documents";
+import { SERVER } from "../test/instances";
+import { renderAt } from "../test/render";
 import type { Composing, Edit } from "./composing";
 import { WorkflowSteps } from "./WorkflowSteps";
 
@@ -35,6 +47,58 @@ function step(name: string): HTMLElement {
 }
 
 describe("WorkflowSteps", () => {
+  it("lists the steps one to a line when compact, and remembers the choice", () => {
+    show(TRIAGE_DOCUMENT);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Compact" }));
+
+    const lines = screen.getByRole("list", { name: "The steps, one to a line" });
+    const titles = [...lines.children].map(
+      (line) => line.querySelector("summary span")?.textContent ?? null,
+    );
+
+    expect(titles.toSorted()).toEqual(
+      describeWorkflow(TRIAGE_DOCUMENT)
+        .steps.map((step) => step.title)
+        .toSorted(),
+    );
+    expect(screen.queryByLabelText(GRAPH)).toBeNull();
+    expect(window.localStorage.getItem(STEPS_VIEW_KEY)).toBe("compact");
+  });
+
+  it("names the workflow a step runs, links to it, and lists its steps", async () => {
+    renderAt(<WorkflowSteps document={MAPPING_DOCUMENT} />, {
+      path: "/?step=mapper",
+      answers: {
+        ...SERVER,
+        [`/api/workflows/${CHILD_ID}`]: [
+          200,
+          { ...WORKFLOW_DETAIL, id: CHILD_ID, name: "count one", document: VALID_DOCUMENT },
+        ],
+      },
+    });
+    const inspector = screen.getByRole("complementary", { name: "Step: map_workflow" });
+
+    expect(await within(inspector).findByRole("link", { name: "count one" })).toHaveAttribute(
+      "href",
+      `/workflows/${CHILD_ID}`,
+    );
+    expect(inspector).toHaveTextContent("up to 10 items, 6 at a time, 60 s each, 90 s in all");
+    expect(
+      within(within(inspector).getByRole("list", { name: "Steps of count one" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(describeWorkflow(VALID_DOCUMENT).steps.map((step) => step.title));
+  });
+
+  it("says when the workflow a step runs is not one this instance holds", async () => {
+    renderAt(<WorkflowSteps document={MAPPING_DOCUMENT} />, { path: "/?step=mapper" });
+
+    expect(
+      await screen.findByText(`${CHILD_ID}, which this instance doesn't hold`),
+    ).toBeInTheDocument();
+  });
+
   it("counts the steps and names the result", () => {
     show(REVIEW_DOCUMENT);
 

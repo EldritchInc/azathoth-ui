@@ -3,13 +3,27 @@ import { describe, expect, it } from "vitest";
 import { describeBenchmark, describeTool, describeWorkflow, layers, preview } from "./documents";
 import {
   BENCHMARK_DOCUMENT,
+  CHILD_ID,
   LAYERED_DOCUMENT,
+  MAPPING_DOCUMENT,
   REVIEW_DOCUMENT,
   TOOL_DOCUMENT,
 } from "./test/documents";
 
 describe("describeWorkflow", () => {
   const view = describeWorkflow(REVIEW_DOCUMENT);
+
+  it("names the workflow a step runs, and its settings in words", () => {
+    const [mapper] = describeWorkflow(MAPPING_DOCUMENT).steps;
+
+    expect(mapper?.calls).toEqual([
+      {
+        workflow: CHILD_ID,
+        settings: ["up to 10 items", "6 at a time", "60 s each", "90 s in all"],
+      },
+    ]);
+    expect(view.steps.every((step) => step.calls.length === 0)).toBe(true);
+  });
 
   it("lists every step in the document's order, with what it is", () => {
     expect(view.steps.map((step) => [step.title, step.kind])).toEqual([

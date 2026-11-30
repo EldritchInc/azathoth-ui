@@ -8,6 +8,8 @@ import {
   END_SIZE,
   flowEdges,
   flowNodes,
+  FURTHEST_ZOOM,
+  minimumZoom,
   openingNodes,
   READABLE_ZOOM,
   STEP_SIZE,
@@ -154,6 +156,30 @@ describe("canvasHeight", () => {
 
     expect(canvasHeight(graph)).toBe(348);
     expect(Math.max(...ys) - Math.min(...ys) + STEP_SIZE.height + 120).toBeLessThan(348);
+  });
+});
+
+describe("minimumZoom", () => {
+  const chain = graphOf({
+    steps: Array.from({ length: 34 }, (_, index) => ({
+      id: `s${String(index)}`,
+      depends_on: index === 0 ? [] : [`s${String(index - 1)}`],
+    })),
+  });
+  const canvas = { width: 1000, height: 560 };
+
+  it("zooms out as far as a graph needs to be seen whole", () => {
+    const xs = chain.nodes.map((node) => node.x);
+    const span = Math.max(...xs) - Math.min(...xs) + STEP_SIZE.width + 120;
+    const zoom = minimumZoom(chain, canvas);
+
+    expect(zoom).toBeLessThan(FURTHEST_ZOOM);
+    expect(span * zoom).toBeLessThanOrEqual(canvas.width);
+  });
+
+  it("zooms out no further than usual for a graph that fits", () => {
+    expect(minimumZoom(graphOf(LAYERED_DOCUMENT), canvas)).toBe(FURTHEST_ZOOM);
+    expect(minimumZoom(chain, { width: 0, height: 0 })).toBe(FURTHEST_ZOOM);
   });
 });
 
