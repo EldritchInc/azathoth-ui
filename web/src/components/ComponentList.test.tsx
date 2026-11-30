@@ -2,12 +2,41 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { saveDraft } from "../drafts";
-import { BENCHMARK, REVIEW_WORKFLOW, SERVER, TOOL, WORKFLOW } from "../test/instances";
+import {
+  BENCHMARK,
+  REVIEW_WORKFLOW,
+  SERVER,
+  TOOL,
+  WORKFLOW,
+  type Answers,
+} from "../test/instances";
 import { renderAt } from "../test/render";
 import { ComponentList } from "./ComponentList";
 
 function rows(): HTMLElement[] {
   return screen.getAllByRole("row").slice(1);
+}
+
+/** The fake server, where the first workflow calls the second (ADR 0019). */
+const LINKED: Answers = {
+  ...SERVER,
+  "/api/workflow-links": [
+    200,
+    { items: [{ workflow_id: WORKFLOW.id, calls: [REVIEW_WORKFLOW.id] }] },
+  ],
+};
+
+function row(name: string): HTMLElement {
+  const found = rows().find((each) => {
+    const [first] = within(each).getAllByRole("cell");
+
+    return first !== undefined && within(first).queryByRole("link", { name }) !== null;
+  });
+
+  if (found === undefined) {
+    throw new Error(`no row for ${name}`);
+  }
+  return found;
 }
 
 describe("ComponentList", () => {
@@ -41,6 +70,50 @@ describe("ComponentList", () => {
     expect(first).toHaveTextContent("1.0.0");
     expect(first).toHaveTextContent("same as 1");
     expect(screen.getByText("2 workflows")).toBeVisible();
+  });
+
+  it("lists only the workflows nothing else calls, until asked for all", async () => {
+    renderAt(<ComponentList kind="workflows" />, { answers: LINKED });
+    const only = await screen.findByRole("checkbox", { name: "Only workflows nothing else calls" });
+
+    expect(only).toBeChecked();
+    expect(rows()).toHaveLength(1);
+    expect(within(row("summarize")).getByRole("link", { name: "review change" })).toHaveAttribute(
+      "href",
+      `/workflows/${REVIEW_WORKFLOW.id}`,
+    );
+    expect(screen.getByText("1 of 2")).toBeVisible();
+
+    fireEvent.click(only);
+
+    expect(rows()).toHaveLength(2);
+    expect(within(row("review change")).getByRole("link", { name: "summarize" })).toHaveAttribute(
+      "href",
+      `/workflows/${WORKFLOW.id}`,
+    );
+    expect(screen.getByText("2 workflows")).toBeVisible();
+  });
+
+  it("finds a workflow another calls when its name is typed", async () => {
+    renderAt(<ComponentList kind="workflows" />, { answers: LINKED });
+    const filter = await screen.findByRole("searchbox", { name: "Filter workflows" });
+
+    await screen.findByRole("checkbox", { name: "Only workflows nothing else calls" });
+    fireEvent.change(filter, { target: { value: "review" } });
+
+    expect(rows()).toHaveLength(1);
+    expect(screen.getByRole("columnheader", { name: "Called by" })).toBeVisible();
+  });
+
+  it("says nothing of calls when no workflow calls another", async () => {
+    renderAt(<ComponentList kind="workflows" />, {
+      answers: { ...SERVER, "/api/workflow-links": [200, { items: [] }] },
+    });
+
+    expect(await screen.findByRole("table")).toBeVisible();
+    expect(rows()).toHaveLength(2);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Calls" })).toBeNull();
   });
 
   it("narrows the list to what is typed, and says how many match", async () => {

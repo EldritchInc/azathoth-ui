@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from "react";
 import { isBenchmarkSummary, isToolSummary, type Revision, type Summary } from "../api/types";
 import { DESCRIPTIONS, detailPath, matches, type Kind } from "../kinds";
 import { useImporter } from "../importing";
-import { useList } from "../queries";
+import { useList, useWorkflowLinks } from "../queries";
 import buttons from "./Buttons.module.css";
 import { Command } from "./Command";
 import styles from "./ComponentList.module.css";
@@ -54,6 +54,35 @@ function RevisionCell({ revision }: { readonly revision: Revision }) {
   );
 }
 
+/** How many workflows a cell of calls names before it counts the rest. */
+const NAMED_CALLS = 3;
+
+/** The workflows one workflow calls, or is called by, each linking to its page (ADR 0019). */
+function CallsCell({
+  ids,
+  names,
+}: {
+  readonly ids: readonly string[];
+  readonly names: ReadonlyMap<string, string>;
+}) {
+  if (ids.length === 0) {
+    return null;
+  }
+
+  const more = ids.length - NAMED_CALLS;
+
+  return (
+    <span className={styles.calls}>
+      {ids.slice(0, NAMED_CALLS).map((id) => (
+        <InstanceLink key={id} className={styles.link} to={`/workflows/${id}`}>
+          {names.get(id) ?? id}
+        </InstanceLink>
+      ))}
+      {more > 0 && <span className={styles.more}>and {more} more</span>}
+    </span>
+  );
+}
+
 /** Rows that stand in for a list while it loads. */
 export function Skeleton({ label }: { readonly label: string }) {
   return (
@@ -74,6 +103,22 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
   const list = useList(kind);
   const [filter, setFilter] = useState("");
   const filterId = useId();
+  const links = useWorkflowLinks(kind === "workflows");
+  const [topOnly, setTopOnly] = useState(true);
+  const calls = new Map((links.data ?? []).map((link) => [link.workflow_id, link.calls]));
+  const callers = new Map<string, string[]>();
+
+  for (const [caller, called] of calls) {
+    for (const id of called) {
+      callers.set(id, [...(callers.get(id) ?? []), caller]);
+    }
+  }
+
+  const linked = kind === "workflows" && calls.size > 0;
+  const narrowed = linked && topOnly && filter.trim() === "";
+  const names = new Map((list.data ?? []).map((summary) => [summary.id, summary.name]));
+  const visible = (summary: Summary): boolean =>
+    matches(summary, filter) && !(narrowed && callers.has(summary.id));
   const plural = description.title.toLowerCase();
   const columns = COUNT_COLUMNS[kind];
   const importer = useImporter(kind);
@@ -101,7 +146,7 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
       </div>
     );
   } else {
-    const shown = list.data.filter((summary) => matches(summary, filter));
+    const shown = list.data.filter(visible);
 
     body =
       shown.length === 0 ? (
@@ -129,6 +174,12 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
                   {column.header}
                 </th>
               ))}
+              {linked && (
+                <>
+                  <th scope="col">Calls</th>
+                  <th scope="col">Called by</th>
+                </>
+              )}
               <th scope="col" className={styles.number}>
                 Revision
               </th>
@@ -155,6 +206,16 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
                     {column.cell(summary)}
                   </td>
                 ))}
+                {linked && (
+                  <>
+                    <td data-label="Calls">
+                      <CallsCell ids={calls.get(summary.id) ?? []} names={names} />
+                    </td>
+                    <td data-label="Called by">
+                      <CallsCell ids={callers.get(summary.id) ?? []} names={names} />
+                    </td>
+                  </>
+                )}
                 <td className={styles.number} data-label="Revision">
                   <RevisionCell revision={summary.revision} />
                 </td>
@@ -170,7 +231,7 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
   }
 
   const total = list.data?.length ?? 0;
-  const shownCount = list.data?.filter((summary) => matches(summary, filter)).length ?? 0;
+  const shownCount = list.data?.filter(visible).length ?? 0;
 
   return (
     <DropZone kind={kind} onFiles={importFiles}>
@@ -244,8 +305,20 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
                 setFilter(event.target.value);
               }}
             />
+            {linked && (
+              <label className={styles.topOnly}>
+                <input
+                  type="checkbox"
+                  checked={topOnly}
+                  onChange={(event) => {
+                    setTopOnly(event.target.checked);
+                  }}
+                />
+                Only workflows nothing else calls
+              </label>
+            )}
             <p className={styles.count} aria-live="polite">
-              {filter.trim() === ""
+              {!narrowed && filter.trim() === ""
                 ? `${String(total)} ${total === 1 ? description.singular : plural}`
                 : `${String(shownCount)} of ${String(total)}`}
             </p>

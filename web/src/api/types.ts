@@ -2654,6 +2654,22 @@ export function isModelUsage(value: unknown): value is ModelUsage {
   );
 }
 
+/** A workflow that calls others, and the workflows it calls, by ID (ADR 0019). */
+export interface WorkflowLink {
+  readonly workflow_id: string;
+  readonly calls: readonly string[];
+}
+
+/** Returns whether a value is a workflow's calls, as the server writes them. */
+export function isWorkflowLink(value: unknown): value is WorkflowLink {
+  return (
+    isRecord(value) &&
+    typeof value.workflow_id === "string" &&
+    Array.isArray(value.calls) &&
+    value.calls.every((id) => typeof id === "string")
+  );
+}
+
 /** Returns whether a value is where a tool is used, as the server writes it. */
 export function isToolUsage(value: unknown): value is ToolUsage {
   return (

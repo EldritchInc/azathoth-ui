@@ -92,6 +92,26 @@
   box-shadow: 0 0 0 3px var(--tide-wash);
 }
 
+.topOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.calls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.more {
+  color: var(--muted);
+}
+
 .count {
   color: var(--muted);
   font-size: 0.875rem;

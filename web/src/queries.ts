@@ -56,6 +56,7 @@ import {
   fetchModelUsage,
   fetchRevisionComparison,
   fetchToolUsage,
+  fetchWorkflowLinks,
   fetchToolVersions,
   fetchLiveRun,
   fetchLiveRuns,
@@ -151,6 +152,7 @@ import type {
   ToolSummary,
   ToolUsage,
   WorkflowCheck,
+  WorkflowLink,
   WorkflowReadiness,
 } from "./api/types";
 import type { JsonObject } from "./editing";
@@ -183,6 +185,7 @@ export const queryKeys = {
   goalList: ["goals", "list"] as const,
   goal: (goalId: string) => ["goals", "one", goalId] as const,
   toolUsage: (toolId: string) => ["runs", "tool-usage", toolId] as const,
+  workflowLinks: ["workflows", "links"] as const,
   modelUsage: (identifier: string) => ["runs", "model-usage", identifier] as const,
   revisionComparison: (kind: Kind, ref: ComponentRef, before: number, after: number) =>
     [kind, "diff", ref.id, ref.version ?? null, before, after] as const,
@@ -393,6 +396,17 @@ export function useModelUsage(identifier: string): UseQueryResult<ModelUsage, Ap
   return useQuery<ModelUsage, ApiFailure>({
     queryKey: scoped(scope, queryKeys.modelUsage(identifier)),
     queryFn: ({ signal }) => fetchModelUsage(identifier, { signal, base: scope.api }),
+  });
+}
+
+/** Returns each workflow that calls others, read from their documents (ADR 0019). */
+export function useWorkflowLinks(enabled = true): UseQueryResult<WorkflowLink[], ApiFailure> {
+  const scope = useScope();
+
+  return useQuery<WorkflowLink[], ApiFailure>({
+    queryKey: scoped(scope, queryKeys.workflowLinks),
+    queryFn: ({ signal }) => fetchWorkflowLinks({ signal, base: scope.api }),
+    enabled,
   });
 }
 
