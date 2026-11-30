@@ -153,6 +153,7 @@ function Step({
 const VIEW_NAMES: Record<StepsView, string> = {
   graph: "Graph",
   outline: "Outline",
+  compact: "Compact",
 };
 
 const VIEW_ICONS: Record<StepsView, ReactNode> = {
@@ -165,6 +166,7 @@ const VIEW_ICONS: Record<StepsView, ReactNode> = {
     </>
   ),
   outline: <path d="M4 6h16M4 12h16M4 18h10" />,
+  compact: <path d="M4 5h16M4 9.7h16M4 14.3h16M4 19h16" />,
 };
 
 function ViewSwitch({
@@ -178,7 +180,7 @@ function ViewSwitch({
 
   return (
     <div className={styles.switch} role="radiogroup" aria-label="Show the steps as">
-      {(["graph", "outline"] as const).map((option) => (
+      {(["graph", "outline", "compact"] as const).map((option) => (
         <label key={option} className={styles.option}>
           <input
             className={styles.input}
@@ -234,7 +236,7 @@ export function WorkflowSteps({
     readStepsView(browserStorage(), isNarrow(window)),
   );
   const count = view.steps.length;
-  const shown = graph === null || count === 0 ? "outline" : chosen;
+  const shown = (graph === null || count === 0) && chosen === "graph" ? "outline" : chosen;
 
   const choose = (next: StepsView): void => {
     setChosen(next);
@@ -276,7 +278,7 @@ export function WorkflowSteps({
         </div>
         {graph !== null && count > 0 && <ViewSwitch view={shown} onChoose={choose} />}
       </header>
-      {composing !== null && shown === "outline" && graph !== null && count > 0 && (
+      {composing !== null && shown !== "graph" && graph !== null && count > 0 && (
         <p className={styles.note}>The outline is for reading; switch to the graph to compose.</p>
       )}
       {count === 0 ? (
@@ -305,6 +307,28 @@ export function WorkflowSteps({
             ))}
           </div>
         )
+      ) : shown === "compact" ? (
+        <ol className={styles.compact} aria-label="The steps, one to a line">
+          {(grouped?.flat() ?? view.steps).map((step, index) => (
+            <li
+              key={step.id === "" ? index : step.id}
+              className={styles.line}
+              data-current={step.id !== "" && step.id === selected}
+            >
+              <details>
+                <summary className={styles.lineSummary}>
+                  <span className={styles.lineTitle}>{step.title}</span>
+                  <span className={styles.lineKind}>
+                    {step.kind === "prompt" ? "Prompt" : (step.tool ?? "Step")}
+                  </span>
+                </summary>
+                <ol className={styles.steps}>
+                  <Step step={step} result={view.result} current={step.id === selected} />
+                </ol>
+              </details>
+            </li>
+          ))}
+        </ol>
       ) : shown === "graph" && graph !== null ? (
         <ComposingContext value={composing}>
           <StepsGraph view={view} selected={selected} onSelect={select} />

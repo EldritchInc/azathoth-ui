@@ -61,6 +61,15 @@ a tool's input, which only the tool reads.
   steps listed, eight at most before counting the rest, and the step's
   settings in words: "up to 10 items, 6 at a time, 60 s each, 90 s in all".
   A workflow the instance does not hold is named by its ID, saying so.
+- **The graph zooms out as far as a workflow needs.** It zooms out to a
+  fifth as a rule, and further when that is not enough to see the whole
+  graph on the canvas, so Fit View shows any workflow whole: a chain of 34
+  steps is some 12,000 points wide. It still opens at the workflow's
+  start, at a zoom its steps can be read at.
+- **Steps can be listed one to a line.** Beside the graph and the outline,
+  "Compact" lists every step in its layers' order, one line each, its name
+  and what it is, opening to its details when chosen; it is remembered as
+  the other two are.
 
 ## Consequences
 

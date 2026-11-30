@@ -266,6 +266,30 @@ export function canvasHeight(graph: WorkflowGraph): number {
   return Math.min(MAXIMUM_HEIGHT, Math.max(MINIMUM_HEIGHT, span + STEP_SIZE.height + MARGIN));
 }
 
+/** How far a canvas zooms out, unless a graph needs to zoom out further to be seen whole. */
+export const FURTHEST_ZOOM = 0.2;
+
+/**
+ * Returns how far a canvas may zoom out for a graph: far enough to see the
+ * whole graph on the canvas, and at least as far as `FURTHEST_ZOOM` (ADR 0019).
+ */
+export function minimumZoom(
+  graph: WorkflowGraph,
+  canvas: { readonly width: number; readonly height: number },
+): number {
+  if (graph.nodes.length === 0 || canvas.width <= 0 || canvas.height <= 0) {
+    return FURTHEST_ZOOM;
+  }
+
+  const xs = graph.nodes.map((node) => node.x);
+  const ys = graph.nodes.map((node) => node.y);
+  const width = Math.max(...xs) - Math.min(...xs) + STEP_SIZE.width + MARGIN;
+  const height = Math.max(...ys) - Math.min(...ys) + STEP_SIZE.height + MARGIN;
+  const fits = Math.floor(Math.min(canvas.width / width, canvas.height / height) * 1000) / 1000;
+
+  return Math.min(FURTHEST_ZOOM, fits);
+}
+
 /** The zoom a graph opens at when it opens on one step. */
 export const STEP_ZOOM = 0.9;
 
