@@ -55,6 +55,12 @@ a tool's input, which only the tool reads.
   on its own row.
 - When no workflow calls another and none has variants, the page is as it
   was.
+- **A step that runs a workflow says which, and how.** Its details name
+  each workflow it is given as a `workflow_id` in a constant, as the
+  standard tools' settings give it, linked to that workflow's page, with its
+  steps listed, eight at most before counting the rest, and the step's
+  settings in words: "up to 10 items, 6 at a time, 60 s each, 90 s in all".
+  A workflow the instance does not hold is named by its ID, saying so.
 
 ## Consequences
 

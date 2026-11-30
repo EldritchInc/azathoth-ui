@@ -88,6 +88,13 @@ export interface StepView {
   readonly when: readonly ConditionView[];
   readonly attempts: number | null;
   readonly onFailure: string | null;
+  readonly calls: readonly CallView[];
+}
+
+/** A workflow a step runs, and what the step's settings say of how, in words (ADR 0019). */
+export interface CallView {
+  readonly workflow: string;
+  readonly settings: readonly string[];
 }
 
 /** A workflow, as a person reads it: its steps, and the output that is its result. */
@@ -146,6 +153,59 @@ const OPERATORS: Readonly<Record<string, string>> = {
   equal: "is",
   not_equal: "is not",
 };
+
+/** The standard tools' settings for a workflow they run, in words (ADR 0019). */
+const SETTING_WORDS: readonly (readonly [string, (value: number) => string])[] = [
+  ["max_items", (value) => `up to ${String(value)} ${value === 1 ? "item" : "items"}`],
+  ["max_iterations", (value) => `up to ${String(value)} ${value === 1 ? "round" : "rounds"}`],
+  ["max_concurrency", (value) => `${String(value)} at a time`],
+  ["child_timeout_seconds", (value) => `${String(value)} s each`],
+  ["budget_seconds", (value) => `${String(value)} s in all`],
+];
+
+/**
+ * Returns the workflows a step runs: each `workflow_id` in a constant it is
+ * given, as `map_workflow`, `loop_workflow` and `run_workflow` name their
+ * child, with the settings beside it in words.
+ */
+function callsOf(step: Record_): CallView[] {
+  const calls: CallView[] = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+
+    const fields = record(value);
+
+    if (fields === null) {
+      return;
+    }
+
+    const workflow = text(fields.workflow_id);
+
+    if (workflow !== null && !calls.some((call) => call.workflow === workflow)) {
+      calls.push({
+        workflow,
+        settings: SETTING_WORDS.flatMap(([key, words]) => {
+          const setting = wholeNumber(fields[key]);
+
+          return setting === null ? [] : [words(setting)];
+        }),
+      });
+    }
+    Object.values(fields).forEach(visit);
+  };
+
+  for (const input of list(step.inputs)) {
+    const source = record(record(input)?.source);
+
+    if (source !== null && "value" in source) {
+      visit(source.value);
+    }
+  }
+  return calls;
+}
 
 function stepTitle(step: Record_): string {
   const specification = record(step.specification);
@@ -275,6 +335,7 @@ export function describeWorkflow(document: Record_): WorkflowView {
             : failure === "fail_workflow"
               ? "fails the workflow"
               : failure.replaceAll("_", " "),
+        calls: callsOf(step),
       };
     }),
     result: text(record(document.result)?.name),
