@@ -46,7 +46,7 @@ import {
   isModelUsage,
   isRevisionComparison,
   isToolUsage,
-  isWorkflowLink,
+  isWorkflowMap,
   isRunDetail,
   isRunSummary,
   isWorkflowCheck,
@@ -78,7 +78,7 @@ import {
   type ModelUsage,
   type RevisionComparison,
   type ToolUsage,
-  type WorkflowLink,
+  type WorkflowMap,
   type CaseCitations,
   type ExperimentComparison,
   type ExperimentDetail,
@@ -432,9 +432,9 @@ export function fetchToolUsage(toolId: string, options: RequestOptions = {}): Pr
   return oneOf(`/tools/${encodeURIComponent(toolId)}/usage`, isToolUsage, options);
 }
 
-/** Returns each workflow that calls others: `GET {base}/workflow-links` (ADR 0019). */
-export function fetchWorkflowLinks(options: RequestOptions = {}): Promise<WorkflowLink[]> {
-  return fetchItems(at(options, "/workflow-links"), isWorkflowLink, options);
+/** Returns which workflows call which, and which are variants: `GET {base}/workflow-links`. */
+export function fetchWorkflowLinks(options: RequestOptions = {}): Promise<WorkflowMap> {
+  return oneOf("/workflow-links", isWorkflowMap, options);
 }
 
 /** Returns what differs between two revisions, from the comparison's path in the API. */

@@ -9,9 +9,13 @@ path, so a model's usage is asked by query (ADR 0015).
 Which workflows call which is read from their documents: a step that names
 a workflow the instance holds, by its ID, anywhere in it, calls it, as
 `map_workflow`, `loop_workflow` and `run_workflow` name their child in
-their settings (ADR 0019).
+their settings. Workflows whose steps are the same but for the models they
+always use, their ids and what they say as they run are variants of one
+another (ADR 0019).
 """
 
+import json
+from collections import defaultdict
 from collections.abc import Collection, Iterator, Mapping
 from uuid import UUID
 
@@ -88,23 +92,127 @@ def workflows_named(
     return named
 
 
+def renamed(
+    value: object,
+    names: Mapping[str, str],
+) -> object:
+    """Return a JSON value with every string `names` holds replaced by its name."""
+
+    if isinstance(value, str):
+        return names.get(value, value)
+    if isinstance(value, list):
+        return [renamed(item, names) for item in value]
+    if isinstance(value, dict):
+        return {key: renamed(item, names) for key, item in value.items()}
+    return value
+
+
+def steps_of(
+    document: Mapping[str, object],
+) -> list[dict[str, object]]:
+    """Return a document's steps, leaving out anything in its list that is not one."""
+
+    steps = document.get("steps")
+
+    return [step for step in steps if isinstance(step, dict)] if isinstance(steps, list) else []
+
+
+def variant_key(
+    document: Mapping[str, object],
+) -> str:
+    """Return what two variants of one workflow share: its steps, but for models, ids and messages.
+
+    Each step is named by its place, so steps' own ids, and every reference
+    to them, do not tell variants apart.
+    """
+
+    steps = steps_of(document)
+    names = {
+        step_id: f"step {place}"
+        for place, step in enumerate(steps)
+        if isinstance(step_id := step.get("id"), str)
+    }
+    shaped: list[object] = []
+
+    for step in steps:
+        kept = {key: value for key, value in step.items() if key not in {"id", "message"}}
+        specification = kept.get("specification")
+
+        if isinstance(specification, dict):
+            specification = {
+                key: value for key, value in specification.items() if key != "model_selection"
+            }
+            metadata = specification.get("metadata")
+
+            if isinstance(metadata, dict):
+                specification["metadata"] = {
+                    key: value for key, value in metadata.items() if key not in {"id", "version"}
+                }
+            kept["specification"] = specification
+        shaped.append(renamed(kept, names))
+
+    return json.dumps(
+        {"steps": shaped, "result": renamed(document.get("result"), names)},
+        sort_keys=True,
+    )
+
+
+def models_of(
+    document: Mapping[str, object],
+) -> list[str]:
+    """Return the models a workflow's steps always use, each once, in the order they are named."""
+
+    models: list[str] = []
+
+    for step in steps_of(document):
+        specification = step.get("specification")
+        selection = (
+            specification.get("model_selection") if isinstance(specification, dict) else None
+        )
+
+        if isinstance(selection, dict):
+            provider, model = selection.get("provider"), selection.get("model")
+
+            if isinstance(provider, str) and isinstance(model, str):
+                identifier = f"{provider}/{model}"
+
+                if identifier not in models:
+                    models.append(identifier)
+
+    return models
+
+
 def workflow_links(
     request: Request,
 ) -> Response:
-    """`GET /api/workflow-links`: each workflow that calls others, at its latest revision."""
+    """`GET /api/workflow-links`: which workflows call which, and which are variants of which.
+
+    Each is read from every workflow's latest revision. `items` holds each
+    workflow that calls others; `variants`, each group of two or more
+    workflows of the same steps, ordered by name, with the models each
+    always uses.
+    """
 
     workflows = instance_of(request).workflows
     summaries = workflows.list()
     known = {str(summary.id) for summary in summaries}
     links: list[dict[str, object]] = []
+    groups: defaultdict[str, list[tuple[str, str, list[str]]]] = defaultdict(list)
 
     for summary in summaries:
-        calls = workflows_named(workflows.get(summary.id).document, known)
+        document = workflows.get(summary.id).document
+        calls = workflows_named(document, known)
 
         if calls:
             links.append({"workflow_id": str(summary.id), "calls": calls})
+        groups[variant_key(document)].append((summary.name, str(summary.id), models_of(document)))
 
-    return JSONResponse({"items": links})
+    variants = [
+        [{"workflow_id": workflow_id, "models": models} for _, workflow_id, models in group]
+        for group in sorted(sorted(group) for group in groups.values() if len(group) > 1)
+    ]
+
+    return JSONResponse({"items": links, "variants": variants})
 
 
 def tool_usage(
@@ -126,6 +234,8 @@ def usage_routes() -> list[Route]:
 
 
 __all__ = [
+    "models_of",
     "usage_routes",
+    "variant_key",
     "workflows_named",
 ]

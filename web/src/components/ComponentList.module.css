@@ -112,6 +112,15 @@
   color: var(--muted);
 }
 
+.variant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
 .count {
   color: var(--muted);
   font-size: 0.875rem;

@@ -152,7 +152,7 @@ import type {
   ToolSummary,
   ToolUsage,
   WorkflowCheck,
-  WorkflowLink,
+  WorkflowMap,
   WorkflowReadiness,
 } from "./api/types";
 import type { JsonObject } from "./editing";
@@ -399,11 +399,11 @@ export function useModelUsage(identifier: string): UseQueryResult<ModelUsage, Ap
   });
 }
 
-/** Returns each workflow that calls others, read from their documents (ADR 0019). */
-export function useWorkflowLinks(enabled = true): UseQueryResult<WorkflowLink[], ApiFailure> {
+/** Returns which workflows call which, and which are variants, from their documents (ADR 0019). */
+export function useWorkflowLinks(enabled = true): UseQueryResult<WorkflowMap, ApiFailure> {
   const scope = useScope();
 
-  return useQuery<WorkflowLink[], ApiFailure>({
+  return useQuery<WorkflowMap, ApiFailure>({
     queryKey: scoped(scope, queryKeys.workflowLinks),
     queryFn: ({ signal }) => fetchWorkflowLinks({ signal, base: scope.api }),
     enabled,

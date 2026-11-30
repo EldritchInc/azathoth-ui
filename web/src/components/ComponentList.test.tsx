@@ -22,7 +22,7 @@ const LINKED: Answers = {
   ...SERVER,
   "/api/workflow-links": [
     200,
-    { items: [{ workflow_id: WORKFLOW.id, calls: [REVIEW_WORKFLOW.id] }] },
+    { items: [{ workflow_id: WORKFLOW.id, calls: [REVIEW_WORKFLOW.id] }], variants: [] },
   ],
 };
 
@@ -105,9 +105,44 @@ describe("ComponentList", () => {
     expect(screen.getByRole("columnheader", { name: "Called by" })).toBeVisible();
   });
 
+  it("lists variants once, with the models each uses, until the rest are shown", async () => {
+    renderAt(<ComponentList kind="workflows" />, {
+      answers: {
+        ...SERVER,
+        "/api/workflow-links": [
+          200,
+          {
+            items: [],
+            variants: [
+              [
+                { workflow_id: WORKFLOW.id, models: ["openrouter/acme/large"] },
+                { workflow_id: REVIEW_WORKFLOW.id, models: ["openrouter/acme/small"] },
+              ],
+            ],
+          },
+        ],
+      },
+    });
+    const more = await screen.findByRole("button", { name: "+1 more with the same steps" });
+
+    expect(rows()).toHaveLength(1);
+    expect(row("summarize")).toHaveTextContent("Always uses openrouter/acme/large");
+    expect(screen.getByText("1 of 2")).toBeVisible();
+
+    fireEvent.click(more);
+
+    expect(rows()).toHaveLength(2);
+    expect(row("review change")).toHaveTextContent("Always uses openrouter/acme/small");
+    expect(screen.getByRole("button", { name: "Hide the 1 with the same steps" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByText("2 workflows")).toBeVisible();
+  });
+
   it("says nothing of calls when no workflow calls another", async () => {
     renderAt(<ComponentList kind="workflows" />, {
-      answers: { ...SERVER, "/api/workflow-links": [200, { items: [] }] },
+      answers: { ...SERVER, "/api/workflow-links": [200, { items: [], variants: [] }] },
     });
 
     expect(await screen.findByRole("table")).toBeVisible();

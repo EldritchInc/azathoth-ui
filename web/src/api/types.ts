@@ -2670,6 +2670,38 @@ export function isWorkflowLink(value: unknown): value is WorkflowLink {
   );
 }
 
+/** One of a group of workflows with the same steps, and the models it always uses (ADR 0019). */
+export interface WorkflowVariant {
+  readonly workflow_id: string;
+  readonly models: readonly string[];
+}
+
+/** Which workflows call which, and which are variants of which (ADR 0019). */
+export interface WorkflowMap {
+  readonly items: readonly WorkflowLink[];
+  readonly variants: readonly (readonly WorkflowVariant[])[];
+}
+
+function isWorkflowVariant(value: unknown): value is WorkflowVariant {
+  return (
+    isRecord(value) &&
+    typeof value.workflow_id === "string" &&
+    Array.isArray(value.models) &&
+    value.models.every((model) => typeof model === "string")
+  );
+}
+
+/** Returns whether a value is which workflows call which, as the server writes it. */
+export function isWorkflowMap(value: unknown): value is WorkflowMap {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isWorkflowLink) &&
+    Array.isArray(value.variants) &&
+    value.variants.every((group) => Array.isArray(group) && group.every(isWorkflowVariant))
+  );
+}
+
 /** Returns whether a value is where a tool is used, as the server writes it. */
 export function isToolUsage(value: unknown): value is ToolUsage {
   return (

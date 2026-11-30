@@ -15,7 +15,9 @@ ideas, with a copy of several of them for each model tried, came to 164.
 
 The Workflows page listed every one alike. Nothing said which workflows
 the others call, or which are where a person starts, and the only place a
-child was named was a constant in its caller's step.
+child was named was a constant in its caller's step. Nor did anything say
+which workflows were the same steps on other models: comparing models
+meant copying a workflow for each, and each copy was one more row.
 
 Azathoth does not record which workflow calls which: a child is named in
 a tool's input, which only the tool reads.
@@ -38,12 +40,27 @@ a tool's input, which only the tool reads.
   nothing else calls" is on when the page opens; turned off, every
   workflow is listed. Typing a filter lists every workflow it matches,
   called or not, so a child is always found by its name.
-- When no workflow calls another, the page is as it was.
+- **Workflows with the same steps are variants, listed once.** Two
+  workflows are variants when their steps are the same but for the models
+  they always use, the ids of their steps and prompts, their prompts'
+  versions and what their steps say as they run; a step is known by its
+  place, so the ids that wire steps together do not tell them apart. Their
+  names, descriptions and versions are not compared. The same answer gives
+  each group of two or more, ordered by name, with the models each always
+  uses.
+- The page lists a group once, at the first of it it would list, saying
+  under each variant's name the models it always uses, and on the first how
+  many more have the same steps, with a button that shows them under it or
+  hides them again. Typing a filter lists every workflow it matches, each
+  on its own row.
+- When no workflow calls another and none has variants, the page is as it
+  was.
 
 ## Consequences
 
 - The workflows a person starts from are the list, and each child is a
-  link away from every workflow that calls it.
+  link away from every workflow that calls it. Copies made to try other
+  models take one row, which says which models they try.
 - Asking which workflows call which reads every workflow's latest
   revision, once for each time the page is opened: on a remote, one request
   for each workflow.
@@ -51,6 +68,12 @@ a tool's input, which only the tool reads.
   text, counts as a call. A workflow's ID in its own steps never does.
 
 ## Alternatives Considered
+
+### Grouping workflows by their names
+
+Copies are often named for their models, such as `explore-luna` and
+`explore-sol`. Names are a person's, though, and a workflow named for a
+model may do something else entirely; the steps say what a workflow does.
 
 ### Reading only the standard tools' settings
 

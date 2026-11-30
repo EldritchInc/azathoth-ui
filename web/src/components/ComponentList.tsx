@@ -1,6 +1,12 @@
 import { useId, useState, type ReactNode } from "react";
 
-import { isBenchmarkSummary, isToolSummary, type Revision, type Summary } from "../api/types";
+import {
+  isBenchmarkSummary,
+  isToolSummary,
+  type Revision,
+  type Summary,
+  type WorkflowVariant,
+} from "../api/types";
 import { DESCRIPTIONS, detailPath, matches, type Kind } from "../kinds";
 import { useImporter } from "../importing";
 import { useList, useWorkflowLinks } from "../queries";
@@ -83,6 +89,40 @@ function CallsCell({
   );
 }
 
+/**
+ * What a workflow with variants says under its name: the models it always
+ * uses, and on the first of its group, how many more have the same steps,
+ * with a button that shows or hides them (ADR 0019).
+ */
+function Variant({
+  models,
+  more,
+  open,
+  onToggle,
+}: {
+  readonly models: readonly string[] | undefined;
+  readonly more: number;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
+  if (models === undefined) {
+    return null;
+  }
+
+  return (
+    <span className={styles.variant}>
+      {models.length > 0 && <span>Always uses {models.join(", ")}</span>}
+      {more > 0 && (
+        <button type="button" className={styles.clear} aria-expanded={open} onClick={onToggle}>
+          {open
+            ? `Hide the ${String(more)} with the same steps`
+            : `+${String(more)} more with the same steps`}
+        </button>
+      )}
+    </span>
+  );
+}
+
 /** Rows that stand in for a list while it loads. */
 export function Skeleton({ label }: { readonly label: string }) {
   return (
@@ -105,7 +145,15 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
   const filterId = useId();
   const links = useWorkflowLinks(kind === "workflows");
   const [topOnly, setTopOnly] = useState(true);
-  const calls = new Map((links.data ?? []).map((link) => [link.workflow_id, link.calls]));
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const calls = new Map((links.data?.items ?? []).map((link) => [link.workflow_id, link.calls]));
+  const groups = new Map<string, readonly WorkflowVariant[]>();
+
+  for (const group of kind === "workflows" ? (links.data?.variants ?? []) : []) {
+    for (const variant of group) {
+      groups.set(variant.workflow_id, group);
+    }
+  }
   const callers = new Map<string, string[]>();
 
   for (const [caller, called] of calls) {
@@ -119,6 +167,48 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
   const names = new Map((list.data ?? []).map((summary) => [summary.id, summary.name]));
   const visible = (summary: Summary): boolean =>
     matches(summary, filter) && !(narrowed && callers.has(summary.id));
+  const grouped = filter.trim() === "";
+  const keyOf = (id: string): string | undefined => groups.get(id)?.[0]?.workflow_id;
+  const modelsOf = (id: string): readonly string[] | undefined =>
+    groups.get(id)?.find((each) => each.workflow_id === id)?.models;
+  const listed = (list.data ?? []).filter(visible);
+  const firsts = new Map<string, string>();
+  const others = new Map<string, number>();
+
+  for (const summary of listed) {
+    const key = keyOf(summary.id);
+
+    if (key !== undefined) {
+      if (firsts.has(key)) {
+        others.set(key, (others.get(key) ?? 0) + 1);
+      } else {
+        firsts.set(key, summary.id);
+      }
+    }
+  }
+
+  // A workflow with variants is listed once, the rest of its group under it
+  // until they are shown; typing a filter lists every workflow it matches.
+  const rowsShown = listed.filter((summary) => {
+    const key = keyOf(summary.id);
+
+    return !grouped || key === undefined || firsts.get(key) === summary.id || opened.has(key);
+  });
+  const moreUnder = (id: string): number => {
+    const key = keyOf(id);
+
+    return grouped && key !== undefined && firsts.get(key) === id ? (others.get(key) ?? 0) : 0;
+  };
+  const toggle = (key: string): void => {
+    setOpened((current) => {
+      const next = new Set(current);
+
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      return next;
+    });
+  };
   const plural = description.title.toLowerCase();
   const columns = COUNT_COLUMNS[kind];
   const importer = useImporter(kind);
@@ -146,7 +236,7 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
       </div>
     );
   } else {
-    const shown = list.data.filter(visible);
+    const shown = rowsShown;
 
     body =
       shown.length === 0 ? (
@@ -196,6 +286,14 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
                       {summary.name}
                     </InstanceLink>
                     <span className={styles.description}>{summary.description}</span>
+                    <Variant
+                      models={modelsOf(summary.id)}
+                      more={moreUnder(summary.id)}
+                      open={opened.has(keyOf(summary.id) ?? "")}
+                      onToggle={() => {
+                        toggle(keyOf(summary.id) ?? "");
+                      }}
+                    />
                   </div>
                 </td>
                 <td className={styles.version} data-label="Version">
@@ -231,7 +329,7 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
   }
 
   const total = list.data?.length ?? 0;
-  const shownCount = list.data?.filter(visible).length ?? 0;
+  const shownCount = rowsShown.length;
 
   return (
     <DropZone kind={kind} onFiles={importFiles}>
@@ -318,7 +416,7 @@ export function ComponentList({ kind }: { readonly kind: Kind }) {
               </label>
             )}
             <p className={styles.count} aria-live="polite">
-              {!narrowed && filter.trim() === ""
+              {shownCount === total && filter.trim() === ""
                 ? `${String(total)} ${total === 1 ? description.singular : plural}`
                 : `${String(shownCount)} of ${String(total)}`}
             </p>
