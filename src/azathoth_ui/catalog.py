@@ -188,14 +188,15 @@ class Catalog:
 
 
 def provider_names(
-    settings: api.ProviderSettings,
+    instance: api.Instance,
 ) -> tuple[str, ...]:
-    """Return the names of the providers the settings turn on, never their keys."""
+    """Return the names of the providers an instance reaches, in Azathoth's order.
 
-    return (
-        *(("openrouter",) if settings.openrouter_api_key is not None else ()),
-        *(("bedrock",) if settings.bedrock_environment else ()),
-    )
+    The instance says which it reaches; nothing that turns one on, a key or
+    a region, is ever read here.
+    """
+
+    return tuple(provider.name for provider in instance.providers.list() if provider.enabled)
 
 
 def catalog_of(
@@ -263,6 +264,20 @@ def list_models(
             "listed_at": listed_at(moment),
         }
     )
+
+
+def list_providers(
+    request: Request,
+) -> Response:
+    """`GET {instance}/providers`: every provider Azathoth knows, and whether it is reached.
+
+    Each names the variables that turn it on and configure it, and its
+    guide; never what a variable holds.
+    """
+
+    providers = context_of(request).instance.providers.list()
+
+    return JSONResponse({"items": [provider.model_dump(mode="json") for provider in providers]})
 
 
 def get_model(
@@ -466,6 +481,7 @@ def catalog_routes() -> list[Route]:
         Route("/models", list_models, methods=["GET"]),
         Route("/models/matching", match_models, methods=["POST"]),
         Route("/models/{identifier:path}", get_model, methods=["GET"]),
+        Route("/providers", list_providers, methods=["GET"]),
         Route("/local/portfolio", list_portfolio, methods=["GET"]),
         Route("/local/portfolio", add_to_portfolio, methods=["POST"]),
         Route("/local/portfolio/remove", remove_from_portfolio, methods=["POST"]),
@@ -484,6 +500,7 @@ __all__ = [
     "PortfolioSource",
     "body_of",
     "catalog_routes",
+    "list_providers",
     "model_in_use",
     "provider_names",
 ]

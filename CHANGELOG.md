@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.7.0b1
+
+The first pre-release of the editor for Azathoth 1.7, which reaches many
+more model providers, asks a model for an effort, and replays a step's
+recorded answers.
+
+- The editor needs Azathoth 1.7, and builds on its first pre-release,
+  1.7.0b1: `make install` and CI name it, so pip takes Azathoth's
+  pre-releases and no other package's.
+- `GET {instance}/providers` lists every provider Azathoth knows, whether
+  the instance reaches it, the names of the variables that turn it on and
+  its guide; never what a variable holds. `GET /api/editor` names the
+  providers the editor's instance reaches, all of them now rather than
+  only OpenRouter and Bedrock.
+- A step is named by what it does: its name, then its description, its
+  message or its tool, with a long name shortened in the middle. A step
+  that runs a workflow names it, linked to its page.
+- The step inspector is wider, and a constant shows its whole value.
+- A step that runs a workflow opens in place on the graph, showing that
+  workflow's steps, and theirs, three deep, never one inside itself
+  ([ADR 0020](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0020-seeing-inside-a-step.md)).
+
 ## 1.6.2
 
 Finding the way among many workflows, for Azathoth 1.6. An instance that
