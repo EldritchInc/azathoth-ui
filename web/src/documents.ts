@@ -112,8 +112,9 @@ export interface CallView {
   readonly settings: readonly string[];
 }
 
-/** A workflow, as a person reads it: its steps, and the output that is its result. */
+/** A workflow, as a person reads it: its ID, its steps, and the output that is its result. */
 export interface WorkflowView {
+  readonly id?: string | null;
   readonly steps: readonly StepView[];
   readonly result: string | null;
 }
@@ -346,6 +347,7 @@ export function describeWorkflow(document: Record_): WorkflowView {
   };
 
   return {
+    id: text(record(document.metadata)?.id),
     steps: steps.map((step): StepView => {
       const specification = record(step.specification) ?? {};
       const requirement = record(specification.requirement);

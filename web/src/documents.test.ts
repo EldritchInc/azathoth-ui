@@ -17,6 +17,7 @@ import {
   MAPPING_DOCUMENT,
   REVIEW_DOCUMENT,
   TOOL_DOCUMENT,
+  uuid,
 } from "./test/documents";
 
 describe("describeWorkflow", () => {
@@ -33,6 +34,10 @@ describe("describeWorkflow", () => {
       },
     ]);
     expect(view.steps.every((step) => step.calls.length === 0)).toBe(true);
+  });
+
+  it("knows the workflow by the ID its metadata gives", () => {
+    expect(describeWorkflow(MAPPING_DOCUMENT).id).toBe(uuid(71));
   });
 
   it("names a step by its name, its description, its message, then its tool", () => {
@@ -220,7 +225,7 @@ describe("describeWorkflow", () => {
   });
 
   it("makes the best of a document it does not understand", () => {
-    expect(describeWorkflow({})).toEqual({ steps: [], result: null });
+    expect(describeWorkflow({})).toEqual({ id: null, steps: [], result: null });
 
     const odd = describeWorkflow({ steps: [42, { id: 7, specification: "x" }] });
 

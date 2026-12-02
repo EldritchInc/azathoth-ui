@@ -84,6 +84,28 @@ describe("StepsGraph", () => {
     expect(within(mapper).getByText("results")).toHaveAttribute("data-kind", "result");
   });
 
+  it("opens a step in place, larger, and says when nothing can be read for it", () => {
+    render(<StepsGraph view={describeWorkflow(MAPPING_DOCUMENT)} />);
+    const wrapper = node("map_workflow").closest<HTMLElement>(".react-flow__node");
+
+    expect(wrapper?.style.width).toBe("216px");
+
+    fireEvent.click(screen.getByRole("button", { name: "Open what map_workflow maps" }));
+
+    expect(node("map_workflow")).toHaveAttribute("data-opened", "true");
+    expect(node("map_workflow")).toHaveTextContent("Nothing to read it from here.");
+    expect(node("map_workflow").closest<HTMLElement>(".react-flow__node")?.style.width).toBe(
+      "640px",
+    );
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("offers no opening for a step that runs no workflow", () => {
+    render(<StepsGraph view={triage()} />);
+
+    expect(screen.queryByRole("button", { name: /^Open what/ })).toBeNull();
+  });
+
   it("names a tool step's runtime when the step is called by its tool", () => {
     render(<StepsGraph view={describeWorkflow(MAPPING_DOCUMENT)} />);
 

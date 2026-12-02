@@ -1,0 +1,146 @@
+/* A step opened in place, and the workflow it runs drawn small inside it (ADR 0020). */
+
+.open {
+  flex: none;
+  margin-left: auto;
+  padding: 0.05rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--orbit) 40%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--orbit) 10%, transparent);
+  color: var(--orbit);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.open:hover,
+.open:focus-visible {
+  background: color-mix(in srgb, var(--orbit) 20%, transparent);
+}
+
+.inside {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  margin-top: 0.4rem;
+  overflow: hidden;
+  border: 1px dashed color-mix(in srgb, var(--orbit) 35%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  cursor: default;
+}
+
+.room {
+  position: relative;
+  overflow: hidden;
+}
+
+.drawn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.edges path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--muted) 60%, transparent);
+  stroke-width: 2;
+}
+
+.edges path[data-kind="condition"] {
+  stroke: var(--amber);
+  stroke-dasharray: 6 4;
+}
+
+.edges path[data-kind="order"] {
+  stroke-dasharray: 2 5;
+}
+
+.place {
+  position: absolute;
+  display: grid;
+}
+
+.step {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.55rem 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.step[data-kind="tool"] {
+  border-left: 3px solid var(--orbit);
+}
+
+.step[data-kind="prompt"] {
+  border-left: 3px solid var(--tide);
+}
+
+.stepTop {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.kind {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.title {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call {
+  overflow: hidden;
+  color: var(--orbit);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.end {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.note {
+  padding: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}

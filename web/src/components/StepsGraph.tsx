@@ -64,7 +64,9 @@ import { highlight, neighbour, nodeOfStep, stepOfNode, type Direction } from "..
 import { STEP_STATE_NAMES, type StepState } from "../running";
 import { ComposerBar } from "./ComposerBar";
 import { ComposingContext, joining, unjoining, type Offer } from "./composing";
+import { OPEN_SIZE, OpeningContext, type Opening } from "./opening";
 import { RunningContext } from "./runningContext";
+import { Inside, OpenButton } from "./StepInside";
 import { StepInspector } from "./StepInspector";
 import styles from "./StepsGraph.module.css";
 import { WorkflowName } from "./WorkflowName";
@@ -170,8 +172,11 @@ function RunState({ state }: { readonly state: StepState }) {
   );
 }
 
-function StepNode({ data, selected }: NodeProps<StepFlowNode>) {
+function StepNode({ id, data, selected }: NodeProps<StepFlowNode>) {
   const { step, constants, result } = data;
+  const opening = use(OpeningContext);
+  const call = step.calls[0];
+  const opened = opening !== null && call !== undefined && opening.opened.has(id);
   const detail = useStore(detailOf);
   const running = use(RunningContext);
   const runState = running === null ? null : (running.get(step.id)?.state ?? "waiting");
@@ -211,6 +216,7 @@ function StepNode({ data, selected }: NodeProps<StepFlowNode>) {
       data-detail={detail}
       data-selected={selected ? "true" : undefined}
       data-run={runState ?? undefined}
+      data-opened={opened ? "true" : undefined}
     >
       <Handle
         className={styles.handle}
@@ -237,6 +243,15 @@ function StepNode({ data, selected }: NodeProps<StepFlowNode>) {
             <span className="visually-hidden">Runs only on a condition</span>
           </span>
         )}
+        {opening !== null && (
+          <OpenButton
+            step={step}
+            opened={opened}
+            onToggle={() => {
+              opening.toggle(id);
+            }}
+          />
+        )}
       </div>
       <p className={styles.stepTitle} title={step.title}>
         {middleEllipsis(step.title, TITLE_LENGTH)}
@@ -257,6 +272,7 @@ function StepNode({ data, selected }: NodeProps<StepFlowNode>) {
           {hidden > 0 && <li className={styles.more}>+{hidden}</li>}
         </ul>
       )}
+      {opened && <Inside workflow={call.workflow} depth={1} path={opening.path} />}
       <Handle
         className={styles.handle}
         type="source"
@@ -493,14 +509,33 @@ export function StepsGraph({
   const [offer, setOffer] = useState<Offer | null>(null);
   const [arriving, setArriving] = useState<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<number>>(() => new Set());
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const openSteps = useMemo(
+    (): Opening => ({
+      opened,
+      toggle: (id) => {
+        setOpened((current) => {
+          const next = new Set(current);
+
+          if (!next.delete(id)) {
+            next.add(id);
+          }
+          return next;
+        });
+      },
+      path: view.id === undefined || view.id === null ? [] : [view.id],
+    }),
+    [opened, view.id],
+  );
   const chosenLayer =
     layered?.findIndex((layer) => layer.some((step) => step.id === selected)) ?? -1;
   const graph = useMemo(
     () =>
       buildGraph(view, {
         folded: new Set([...folded].filter((layer) => layer !== chosenLayer)),
+        sizes: new Map([...opened].map((id) => [id, OPEN_SIZE] as const)),
       }) ?? NO_GRAPH,
-    [view, folded, chosenLayer],
+    [view, folded, chosenLayer, opened],
   );
   const prefix = `azathoth-arrow-${useId().replace(/[^\w-]/g, "")}`;
   const drawnNodes = useMemo(() => flowNodes(graph), [graph]);
@@ -754,115 +789,120 @@ export function StepsGraph({
       <div ref={canvas} className={styles.canvas} style={{ height }} onKeyDown={onKeyDown}>
         <Arrowheads prefix={prefix} />
         <Markers value={prefix}>
-          {width !== null && (
-            <ReactFlow
-              className={styles.flow}
-              aria-label="The workflow's steps as a graph"
-              nodes={shownNodes}
-              edges={shownEdges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onNodeClick={(_, node) => {
-                choose(node.id, false);
-              }}
-              onPaneClick={() => {
-                choose(null, false);
-                setOffer(null);
-              }}
-              onEdgeClick={(_, clicked) => {
-                if (editing) {
-                  setChosenEdge(clicked.id);
+          <OpeningContext value={openSteps}>
+            {width !== null && (
+              <ReactFlow
+                className={styles.flow}
+                aria-label="The workflow's steps as a graph"
+                nodes={shownNodes}
+                edges={shownEdges}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onNodeClick={(_, node) => {
+                  choose(node.id, false);
+                }}
+                onPaneClick={() => {
+                  choose(null, false);
                   setOffer(null);
-                }
-              }}
-              onConnect={join}
-              isValidConnection={joinable}
-              nodeTypes={NODE_TYPES}
-              edgeTypes={EDGE_TYPES}
-              nodesDraggable={false}
-              nodesConnectable={editing}
-              elementsSelectable={false}
-              zoomOnScroll={false}
-              panOnScroll={false}
-              preventScrolling={false}
-              minZoom={minimumZoom(graph, { width, height })}
-              maxZoom={1.75}
-              onlyRenderVisibleElements={graph.nodes.length > VISIBLE_ONLY_AFTER}
-              fitView={openedAt === undefined}
-              fitViewOptions={{ padding: 0.1, maxZoom: 1, nodes: opening }}
-              defaultViewport={openedAt}
-              attributionPosition="top-right"
-            >
-              <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} />
-              <Controls showInteractive={false} position="bottom-left" />
-              {editing && (
-                <Panel
-                  position="top-left"
-                  style={{
-                    maxWidth:
-                      beside && chosen !== null
-                        ? Math.max(0, width - BESIDE_COVERS - 32)
-                        : undefined,
-                  }}
-                >
-                  <ComposerBar
-                    graph={graph}
-                    chosen={chosen}
-                    edge={edge}
-                    offer={offer}
-                    onAdd={add}
-                    onRemoveStep={removeChosenStep}
-                    onRemoveEdge={removeChosenEdge}
-                    onPass={pass}
-                    onResult={makeResult}
-                    onDismiss={() => {
-                      setOffer(null);
+                }}
+                onEdgeClick={(_, clicked) => {
+                  if (editing) {
+                    setChosenEdge(clicked.id);
+                    setOffer(null);
+                  }
+                }}
+                onConnect={join}
+                isValidConnection={joinable}
+                nodeTypes={NODE_TYPES}
+                edgeTypes={EDGE_TYPES}
+                nodesDraggable={false}
+                nodesConnectable={editing}
+                elementsSelectable={false}
+                zoomOnScroll={false}
+                panOnScroll={false}
+                preventScrolling={false}
+                minZoom={minimumZoom(graph, { width, height })}
+                maxZoom={1.75}
+                onlyRenderVisibleElements={graph.nodes.length > VISIBLE_ONLY_AFTER}
+                fitView={openedAt === undefined}
+                fitViewOptions={{ padding: 0.1, maxZoom: 1, nodes: opening }}
+                defaultViewport={openedAt}
+                attributionPosition="top-right"
+              >
+                <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} />
+                <Controls showInteractive={false} position="bottom-left" />
+                {editing && (
+                  <Panel
+                    position="top-left"
+                    style={{
+                      maxWidth:
+                        beside && chosen !== null
+                          ? Math.max(0, width - BESIDE_COVERS - 32)
+                          : undefined,
                     }}
-                  />
-                </Panel>
-              )}
-              {wide.length > 0 && (
-                <Panel position={editing ? "bottom-center" : "top-left"} className={styles.folds}>
-                  <span className={styles.foldsTitle}>Wide layers</span>
-                  {wide.map((layer) => {
-                    const isFolded = folded.has(layer) && layer !== chosenLayer;
+                  >
+                    <ComposerBar
+                      graph={graph}
+                      chosen={chosen}
+                      edge={edge}
+                      offer={offer}
+                      onAdd={add}
+                      onRemoveStep={removeChosenStep}
+                      onRemoveEdge={removeChosenEdge}
+                      onPass={pass}
+                      onResult={makeResult}
+                      onDismiss={() => {
+                        setOffer(null);
+                      }}
+                    />
+                  </Panel>
+                )}
+                {wide.length > 0 && (
+                  <Panel position={editing ? "bottom-center" : "top-left"} className={styles.folds}>
+                    <span className={styles.foldsTitle}>Wide layers</span>
+                    {wide.map((layer) => {
+                      const isFolded = folded.has(layer) && layer !== chosenLayer;
 
-                    return (
-                      <button
-                        key={layer}
-                        type="button"
-                        className={styles.foldButton}
-                        aria-pressed={isFolded}
-                        disabled={layer === chosenLayer}
-                        title={layer === chosenLayer ? "It holds the chosen step." : undefined}
-                        aria-label={`${isFolded ? "Unfold" : "Fold"} layer ${String(layer + 1)}`}
-                        onClick={() => {
-                          fold(layer);
-                        }}
-                      >
-                        Layer {layer + 1}
-                        <span className={styles.foldCount}>
-                          {layered?.[layer]?.length ?? 0} steps
-                        </span>
-                      </button>
-                    );
-                  })}
-                </Panel>
-              )}
-              {!(beside && chosen !== null) && (
-                <MiniMap
-                  position="bottom-right"
-                  pannable
-                  zoomable
-                  nodeClassName={minimapClass}
-                  nodeBorderRadius={6}
-                  style={{ width: 168, height: 104 }}
-                  ariaLabel="A map of the whole graph"
+                      return (
+                        <button
+                          key={layer}
+                          type="button"
+                          className={styles.foldButton}
+                          aria-pressed={isFolded}
+                          disabled={layer === chosenLayer}
+                          title={layer === chosenLayer ? "It holds the chosen step." : undefined}
+                          aria-label={`${isFolded ? "Unfold" : "Fold"} layer ${String(layer + 1)}`}
+                          onClick={() => {
+                            fold(layer);
+                          }}
+                        >
+                          Layer {layer + 1}
+                          <span className={styles.foldCount}>
+                            {layered?.[layer]?.length ?? 0} steps
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </Panel>
+                )}
+                {!(beside && chosen !== null) && (
+                  <MiniMap
+                    position="bottom-right"
+                    pannable
+                    zoomable
+                    nodeClassName={minimapClass}
+                    nodeBorderRadius={6}
+                    style={{ width: 168, height: 104 }}
+                    ariaLabel="A map of the whole graph"
+                  />
+                )}
+                <Follow
+                  target={target}
+                  offset={beside && chosen !== null ? BESIDE_COVERS / 2 : 0}
                 />
-              )}
-              <Follow target={target} offset={beside && chosen !== null ? BESIDE_COVERS / 2 : 0} />
-            </ReactFlow>
-          )}
+              </ReactFlow>
+            )}
+          </OpeningContext>
         </Markers>
         {beside && inspector !== null && <div className={styles.beside}>{inspector}</div>}
       </div>

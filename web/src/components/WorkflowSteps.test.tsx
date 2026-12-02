@@ -122,6 +122,133 @@ describe("WorkflowSteps", () => {
     );
   });
 
+  describe("opening a step in place", () => {
+    /** A workflow whose one step maps another, as MAPPING_DOCUMENT does. */
+    function mapping(id: string, child: string): JsonObject {
+      return {
+        metadata: { id, name: `maps ${id}`, version: "1.0.0" },
+        steps: [
+          {
+            id: "mapper",
+            specification: {
+              requirement: { name: "map_workflow", version: "1.0.0", runtime: "process" },
+            },
+            inputs: [
+              { name: "settings", source: { value: { workflow_id: child, max_items: 10 } } },
+              {
+                name: "items",
+                source: { event_type: "workflow.input.received", field_name: "input" },
+              },
+            ],
+            outputs: [{ name: "results", path: ["results"] }],
+          },
+        ],
+        result: { producer_step_id: "mapper", name: "results" },
+      };
+    }
+
+    function detail(id: string, name: string, document: JsonObject) {
+      return [`/api/workflows/${id}`, [200, { ...WORKFLOW_DETAIL, id, name, document }]] as const;
+    }
+
+    it("shows the steps of the workflow a step runs inside it, and closes", async () => {
+      renderAt(<WorkflowSteps document={MAPPING_DOCUMENT} />, {
+        answers: {
+          ...SERVER,
+          ...Object.fromEntries([detail(CHILD_ID, "count one", VALID_DOCUMENT)]),
+        },
+      });
+      const open = screen.getByRole("button", { name: "Open what map_workflow maps" });
+
+      expect(open).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(open);
+
+      const inside = await screen.findByRole("group", { name: "Inside count one" });
+
+      for (const title of describeWorkflow(VALID_DOCUMENT).steps.map((step) => step.title)) {
+        expect(within(inside).getByText(title, { selector: "p" })).toBeInTheDocument();
+      }
+      expect(within(inside).getByText("Input")).toBeInTheDocument();
+      expect(inside.closest("[data-opened]")).toHaveAttribute("data-opened", "true");
+      expect(screen.queryByRole("complementary")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Close what map_workflow maps" }));
+
+      expect(screen.queryByRole("group", { name: "Inside count one" })).toBeNull();
+    });
+
+    it("never opens a workflow already open on the way to it", async () => {
+      renderAt(<WorkflowSteps document={MAPPING_DOCUMENT} />, {
+        answers: {
+          ...SERVER,
+          ...Object.fromEntries([detail(CHILD_ID, "itself", mapping(CHILD_ID, CHILD_ID))]),
+        },
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Open what map_workflow maps" }));
+
+      const inside = await screen.findByRole("group", { name: "Inside itself" });
+
+      fireEvent.click(within(inside).getByRole("button", { name: "Open what map_workflow maps" }));
+
+      expect(within(inside).getByRole("note")).toHaveTextContent(
+        "Runs a workflow already open above, so it opens no further.",
+      );
+    });
+
+    it("opens three workflows deep, and no deeper", async () => {
+      const [first, second, third, fourth] = [80, 81, 82, 83].map(uuid);
+
+      if (
+        first === undefined ||
+        second === undefined ||
+        third === undefined ||
+        fourth === undefined
+      ) {
+        throw new Error("no ids");
+      }
+      renderAt(<WorkflowSteps document={mapping(first, second)} />, {
+        answers: {
+          ...SERVER,
+          ...Object.fromEntries([
+            detail(second, "second", mapping(second, third)),
+            detail(third, "third", mapping(third, fourth)),
+            detail(fourth, "fourth", mapping(fourth, uuid(84))),
+          ]),
+        },
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Open what map_workflow maps" }));
+      fireEvent.click(
+        within(await screen.findByRole("group", { name: "Inside second" })).getByRole("button", {
+          name: "Open what map_workflow maps",
+        }),
+      );
+      fireEvent.click(
+        within(await screen.findByRole("group", { name: "Inside third" })).getByRole("button", {
+          name: "Open what map_workflow maps",
+        }),
+      );
+
+      const deepest = await screen.findByRole("group", { name: "Inside fourth" });
+
+      expect(within(deepest).getByText(`maps ${uuid(84)}`, { exact: false })).toBeInTheDocument();
+      expect(within(deepest).queryByRole("button")).toBeNull();
+    });
+
+    it("says when the workflow is not one this instance holds", async () => {
+      renderAt(<WorkflowSteps document={MAPPING_DOCUMENT} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Open what map_workflow maps" }));
+
+      expect(
+        await within(await screen.findByRole("group", { name: `Inside ${CHILD_ID}` })).findByText(
+          `${CHILD_ID}, which this instance doesn't hold`,
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("says when the workflow a step runs is not one this instance holds", async () => {
     renderAt(<WorkflowSteps document={MAPPING_DOCUMENT} />, { path: "/?step=mapper" });
 

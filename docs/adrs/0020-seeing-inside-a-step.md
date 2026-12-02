@@ -56,6 +56,21 @@ panel's side: a constant was one line of JSON that nothing could wrap.
   every crossing, is what it would be were it not larger. The canvas grows
   as tall, zooms out as far, and opens on as many columns as the larger
   graph needs.
+- **A step that runs a workflow opens in place.** "Open" on its node makes
+  it 640 by 400 points and draws inside it the workflow it runs, read from
+  the instance: its input, its steps named and its edges, small enough to
+  fit, read-only. Zooming in reads it as the graph itself is read. "Close"
+  makes it a step again. A step that runs more than one workflow opens on
+  the first; its details name the rest.
+- **Steps inside open in turn, three workflows deep.** A step drawn inside
+  that runs a workflow opens the same way, to a depth of three workflows
+  below the canvas's own; at the third, its steps name what they run but do
+  not open.
+- **A workflow already open on the way is never opened again.** A step that
+  runs its own workflow, or one open above it, says "Runs a workflow
+  already open above, so it opens no further."
+- Which steps are open lasts while the graph is shown; opening one never
+  chooses it, and choosing one never opens it.
 
 ## Consequences
 
@@ -67,6 +82,10 @@ panel's side: a constant was one line of JSON that nothing could wrap.
   graph is drawn, as the step's details already read it.
 - The details beside the graph cover 408 points of it, not 344, and a step
   opened on the graph is placed clear of them.
+- What a workflow does can be read down three levels of the workflows it
+  runs without leaving its graph, each level read from the instance when it
+  is opened. Steps drawn inside have no details of their own; a person
+  follows the workflow's link from the step's details to see one whole.
 
 ## Alternatives Considered
 
@@ -76,6 +95,13 @@ The editor could keep a name for each tool step of its own. Azathoth would
 not keep it, so a workflow would read differently in the editor than
 everywhere else, and a name kept apart from the document is lost with it.
 The message is the document's own word for what a step is doing.
+
+### A map of every workflow at once
+
+A canvas that holds every workflow, zooming from all of them to one step,
+answers more than how one workflow runs others. It is a larger piece of
+work, and better once Azathoth 1.8 gives it more to show; opening a step in
+place answers what is inside it now.
 
 ### Showing the settings in full on the node
 

@@ -137,6 +137,11 @@
     transform 160ms var(--ease-out);
 }
 
+.step[data-opened="true"] {
+  grid-template-rows: auto auto auto 1fr;
+  cursor: default;
+}
+
 .step::before {
   content: "";
   position: absolute;
