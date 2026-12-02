@@ -377,6 +377,39 @@ describe("StepForm for a prompt step", () => {
     });
   });
 
+  it("replays its model's recorded answers, keeping as many as asked, and stops", () => {
+    const { step } = open(SUMMARIZE);
+    const replays = screen.getByRole("checkbox", { name: "Replay its model's recorded answers" });
+
+    expect(replays).not.toBeChecked();
+    expect(screen.getByText("It asks its model every time it runs.")).toBeVisible();
+
+    fireEvent.click(replays);
+
+    expect(step().replay).toEqual({ slots: 9, scope: "model" });
+    expect(screen.getByRole("spinbutton", { name: "Answers it keeps" })).toHaveValue(9);
+    expect(
+      screen.getByText(/Once it holds 9, it replays 9 times in 10, and otherwise asks its model/),
+    ).toBeVisible();
+
+    type(screen.getByRole("spinbutton", { name: "Answers it keeps" }), "4");
+    type(choice("Whose answers"), "step");
+
+    expect(step().replay).toEqual({ slots: 4, scope: "step" });
+
+    type(screen.getByRole("spinbutton", { name: "Answers it keeps" }), "1500");
+
+    expect(step().replay).toEqual({ slots: 999, scope: "step" });
+
+    type(screen.getByRole("spinbutton", { name: "Answers it keeps" }), "0");
+
+    expect(screen.getByText(/With 0 it never replays/)).toBeVisible();
+
+    fireEvent.click(replays);
+
+    expect(step()).not.toHaveProperty("replay");
+  });
+
   it("asks its model for efforts, and for none once none is checked", () => {
     const { step } = open(SUMMARIZE);
     const requirements = () =>
@@ -473,6 +506,14 @@ describe("StepForm for a prompt step", () => {
 });
 
 describe("StepForm for a tool step", () => {
+  it("offers no replay: a tool may send, write or delete", () => {
+    open(SELECT);
+
+    expect(
+      screen.queryByRole("checkbox", { name: "Replay its model's recorded answers" }),
+    ).toBeNull();
+  });
+
   it("chooses the tool from the instance's tools, and says when it has none of the name", async () => {
     const { step } = open(SELECT);
 

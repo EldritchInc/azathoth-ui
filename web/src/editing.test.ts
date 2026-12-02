@@ -36,6 +36,8 @@ import {
   setPromptText,
   setFixedModel,
   setEfforts,
+  setReplay,
+  replayOf,
   setRequirements,
   setResult,
   setRetry,
@@ -343,6 +345,20 @@ describe("what a step is", () => {
       ),
     ).not.toHaveProperty("efforts");
     expect(setEfforts(DOCUMENT, PICK, ["low"])).toEqual(DOCUMENT);
+  });
+
+  it("lets a step that asks a model replay its answers, and stop", () => {
+    const replaying = setReplay(DOCUMENT, SUMMARIZE, { slots: 4, scope: "step" });
+
+    expect(step(replaying, SUMMARIZE).replay).toEqual({ slots: 4, scope: "step" });
+    expect(replayOf(step(replaying, SUMMARIZE))).toEqual({ slots: 4, scope: "step" });
+    expect(replayOf(step(DOCUMENT, SUMMARIZE))).toBeNull();
+
+    const stopped = setReplay(replaying, SUMMARIZE, null);
+
+    expect(step(stopped, SUMMARIZE)).not.toHaveProperty("replay");
+    expect(stopped).toEqual(DOCUMENT);
+    expect(setReplay(DOCUMENT, PICK, { slots: 4, scope: "model" })).toEqual(DOCUMENT);
   });
 
   it("leaves a model chosen by name to its name", () => {

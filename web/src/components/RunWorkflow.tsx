@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
-import type { Sensitivity, WorkflowReadiness } from "../api/types";
+import type { ReplayMode, Sensitivity, WorkflowReadiness } from "../api/types";
 import type { JsonObject } from "../editing";
 import { givenOf, NEW_DRAFT, type InputDraft } from "../runInput";
 import { useDetail, useReadiness, useStartRun } from "../queries";
@@ -12,6 +12,7 @@ import { resource } from "../permissions";
 import { InstanceLink } from "./InstanceLink";
 import { Notice } from "./Notice";
 import { ReadinessList } from "./Readiness";
+import { ReplayPicker } from "./ReplayPicker";
 import { RunInput } from "./RunInput";
 import styles from "./RunWorkflow.module.css";
 import { SensitivityPicker } from "./SensitivityPicker";
@@ -56,7 +57,8 @@ function Readiness({
  * can't be asked, the run is left to try. Its input is labelled as chosen,
  * and readiness is asked for that label; a restricted run that can't run
  * names the models its steps could use once their policy is declared
- * (ADR 0011).
+ * (ADR 0011). It replays its models' recorded answers as its steps say,
+ * unless told to give the latest ones or none (Azathoth's ADR 0153).
  */
 export function RunWorkflow() {
   const { id = "" } = useParams();
@@ -66,6 +68,7 @@ export function RunWorkflow() {
   const start = useStartRun();
   const [draft, setDraft] = useState<InputDraft>(NEW_DRAFT);
   const [chosen, setChosen] = useState<Sensitivity | null>(null);
+  const [replay, setReplay] = useState<ReplayMode>("slots");
   const { given } = givenOf(draft);
   const sensitivity = draft.mode === "none" ? null : chosen;
   const name = detail.data?.name ?? id;
@@ -114,7 +117,7 @@ export function RunWorkflow() {
 
           if (given !== null && !start.isPending) {
             start.mutate(
-              { workflowId: id, given, sensitivity },
+              { workflowId: id, given, sensitivity, replay },
               {
                 onSuccess: (run) => {
                   void navigate(page(`/live/${run.handle}`));
@@ -130,6 +133,7 @@ export function RunWorkflow() {
           onChange={setChosen}
           disabled={draft.mode === "none"}
         />
+        <ReplayPicker value={replay} onChange={setReplay} />
         {checking && (
           <p className={styles.checking} role="status">
             Asking Azathoth whether each step could run here…

@@ -137,3 +137,19 @@
   padding: 0.6rem 0.7rem;
   font-size: 0.75rem;
 }
+
+.replayed {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.replayed a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.2em;
+}
+
+.replayed a:hover {
+  text-decoration-color: currentColor;
+}

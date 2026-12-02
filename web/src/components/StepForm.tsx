@@ -16,7 +16,10 @@ import {
   removeOutput,
   renameInput,
   renameOutput,
+  MOST_SLOTS,
+  NEW_REPLAY,
   replaceStep,
+  replayOf,
   setCondition,
   setFailurePolicy,
   setEfforts,
@@ -27,6 +30,7 @@ import {
   setOutputFormat,
   setOutputPath,
   setPromptText,
+  setReplay,
   setRequirements,
   setResult,
   setRetry,
@@ -42,6 +46,8 @@ import {
   type JsonObject,
   type JsonValue,
   type Operator,
+  type ReplayScope,
+  type ReplaySettings,
   type Source,
 } from "../editing";
 import {
@@ -1422,6 +1428,98 @@ function Conditions({
 
 // What it does when it fails.
 
+/** What each scope a step replays in means, as the editor offers them. */
+const SCOPES: readonly (readonly [ReplayScope, string])[] = [
+  ["model", "Its model's, from any step asking the same"],
+  ["step", "This step's own"],
+];
+
+/** Returns how often a step replays as its slots stand. */
+function chanceOf(slots: number): string {
+  return slots === 0
+    ? "With 0 it never replays, but its answers are kept for when it does."
+    : `Once it holds ${String(slots)}, it replays ${String(slots)} times in ${String(slots + 1)}, and otherwise asks its model, so it notices when its model changes.`;
+}
+
+/**
+ * Whether a step that asks a model replays its recorded answers instead of
+ * asking, how many it keeps, and whose (Azathoth's ADR 0153). Turning it
+ * off leaves no `replay`, so the step serializes as before.
+ */
+function Replaying({ editing }: { readonly editing: Editing }) {
+  const { id, step, change } = editing;
+  const replay = replayOf(step);
+  const set = (next: ReplaySettings | null, group?: string): void => {
+    change((current) => setReplay(current, id, next), group);
+  };
+
+  return (
+    <Section title="Replay">
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={replay !== null}
+          onChange={(event) => {
+            set(event.target.checked ? NEW_REPLAY : null);
+          }}
+        />
+        Replay its model&apos;s recorded answers
+      </label>
+      {replay === null ? (
+        <span className={styles.hint}>It asks its model every time it runs.</span>
+      ) : (
+        <>
+          <div className={styles.pair}>
+            <Field label="Answers it keeps" hint={`From 0 to ${String(MOST_SLOTS)}.`}>
+              {(field) => (
+                <NumberInput
+                  id={field}
+                  min={0}
+                  max={MOST_SLOTS}
+                  step={1}
+                  value={replay.slots}
+                  onNumber={(value) => {
+                    set(
+                      {
+                        ...replay,
+                        slots: Math.min(MOST_SLOTS, Math.max(0, Math.round(value ?? 0))),
+                      },
+                      `${id}.replay.slots`,
+                    );
+                  }}
+                />
+              )}
+            </Field>
+            <Field label="Whose answers">
+              {(field) => (
+                <select
+                  id={field}
+                  className={styles.select}
+                  value={replay.scope}
+                  onChange={(event) => {
+                    const scope = SCOPES.find(([each]) => each === event.target.value)?.[0];
+
+                    if (scope !== undefined) {
+                      set({ ...replay, scope });
+                    }
+                  }}
+                >
+                  {SCOPES.map(([scope, label]) => (
+                    <option key={scope} value={scope}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
+          <span className={styles.hint}>{chanceOf(replay.slots)}</span>
+        </>
+      )}
+    </Section>
+  );
+}
+
 function Failing({ editing }: { readonly editing: Editing }) {
   const { id, step, change } = editing;
   const retry = asObject(step.retry_policy);
@@ -1566,6 +1664,7 @@ export function StepForm({
       {prompt && <Prompt editing={editing} choices={choices} />}
       {prompt && <Model editing={editing} />}
       {tool && <Tool editing={editing} />}
+      {!tool && <Replaying editing={editing} />}
       <Inputs editing={editing} choices={choices} />
       <Outputs editing={editing} />
       <Conditions editing={editing} choices={choices} />

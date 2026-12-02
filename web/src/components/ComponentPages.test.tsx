@@ -59,6 +59,83 @@ function workflowPage(rest = ""): void {
 }
 
 describe("a workflow's page", () => {
+  it("says what replay did for each step that asks a model, on its Replays tab", async () => {
+    const step = {
+      step_id: "step-review",
+      replay_slots: 9,
+      replay_scope: "model",
+      asked: 14,
+      replayed: 38,
+      spent_usd: 0.0042,
+      unpriced_asked: 0,
+      saved_usd: 0.0189,
+      unpriced_replayed: 2,
+      compared: 12,
+      agreeing: 11,
+    };
+
+    renderAt(<App />, {
+      path: `/workflows/${WORKFLOW_DETAIL.id}/replays`,
+      answers: {
+        ...ANSWERS,
+        [`${WORKFLOW_PATH}/replays`]: [
+          200,
+          {
+            workflow_id: WORKFLOW_DETAIL.id,
+            configured_runs: 12,
+            production_runs: 40,
+            steps: [
+              step,
+              { ...step, step_id: "step-gone", replay_slots: null, replay_scope: null },
+            ],
+            spent_usd: 0.0084,
+            saved_usd: 0.0378,
+          },
+        ],
+      },
+    });
+
+    const section = await screen.findByRole("region", { name: "Replays" });
+    const tabs = screen.getByRole("navigation", { name: "Workflow" });
+
+    expect(tabs.querySelector("[aria-current='page']")).toHaveTextContent("Replays");
+    expect(await within(section).findByText("12 configured, 40 production")).toBeVisible();
+    expect(within(section).getByText("$0.037800")).toBeVisible();
+
+    const rows = within(section).getAllByRole("row");
+
+    expect(entryOf(rows, 1)).toHaveTextContent(
+      "Review security9 slots, scope model1438 (73%)$0.004200$0.018900 (2 unpriced)11 of 12 agree (92%)",
+    );
+    expect(within(entryOf(rows, 1)).getByRole("link", { name: "Review security" })).toHaveAttribute(
+      "href",
+      `/workflows/${WORKFLOW_DETAIL.id}?step=step-review`,
+    );
+    expect(entryOf(rows, 2)).toHaveTextContent("A step it no longer has, step-gonDoesn't replay");
+  });
+
+  it("says when no step has asked a model yet", async () => {
+    renderAt(<App />, {
+      path: `/workflows/${WORKFLOW_DETAIL.id}/replays`,
+      answers: {
+        ...ANSWERS,
+        [`${WORKFLOW_PATH}/replays`]: [
+          200,
+          {
+            workflow_id: WORKFLOW_DETAIL.id,
+            configured_runs: 0,
+            production_runs: 0,
+            steps: [],
+            spent_usd: 0,
+            saved_usd: 0,
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("No step has asked a model in its runs yet.")).toBeVisible();
+  });
+
   it("offers to run it", async () => {
     workflowPage();
 

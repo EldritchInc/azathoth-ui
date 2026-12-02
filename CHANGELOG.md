@@ -27,6 +27,16 @@ recorded answers.
   none: the step lists those variants, "Acme Large, low effort", and "Or
   always use one of them" offers only them. Unchecking every effort
   removes `efforts` from the step.
+- A step that asks a model may replay its recorded answers (Azathoth's ADR
+  0153): its Replay section keeps from 0 to 999 answers, its model's or
+  its own, and says how often it replays. Turning it off removes `replay`,
+  and a tool step never offers it. A run may replay as its steps say, give
+  every step the latest answer found, or ask every model;
+  `POST {instance}/live/runs` takes `replay`. A replayed step names the
+  run and step its answer came from, linked, and costs nothing. A
+  workflow's Replays tab, from `GET {instance}/workflows/{id}/replays`,
+  says for each step how many answers were asked and replayed, what they
+  spent and saved, and how often its model agreed with itself.
 - A step is named by what it does: its name, then its description, its
   message or its tool, with a long name shortened in the middle. A step
   that runs a workflow names it, linked to its page.

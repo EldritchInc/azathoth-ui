@@ -41,6 +41,7 @@ import {
   fetchService,
   fetchDetail,
   fetchInterruptedRuns,
+  fetchReplays,
   fetchInvocation,
   fetchInvocationAnnotations,
   fetchJudges,
@@ -124,6 +125,7 @@ import type {
   InstanceCommands,
   ServiceDescription,
   InterruptedRun,
+  ReplayReport,
   InvocationDetail,
   InvocationSummary,
   JudgeSummary,
@@ -217,6 +219,7 @@ export const queryKeys = {
   runAnnotations: (runId: string) => ["runs", "annotations", runId] as const,
   children: (runId: string) => ["runs", "children", runId] as const,
   interrupted: (workflowId: string) => ["runs", "interrupted", workflowId] as const,
+  replays: (workflowId: string) => ["runs", "replays", workflowId] as const,
   invocationAnnotations: (invocationId: string) =>
     ["invocations", "annotations", invocationId] as const,
   benchmarkCases: (benchmarkId: string, revision: number | null) =>
@@ -1036,6 +1039,16 @@ export function useInterruptedRuns(
   return useQuery<InterruptedRun[], ApiFailure>({
     queryKey: scoped(scope, queryKeys.interrupted(workflowId)),
     queryFn: ({ signal }) => fetchInterruptedRuns(workflowId, { signal, base: scope.api }),
+  });
+}
+
+/** Returns how a workflow's steps that ask a model were answered, asked or replayed. */
+export function useReplays(workflowId: string): UseQueryResult<ReplayReport, ApiFailure> {
+  const scope = useScope();
+
+  return useQuery<ReplayReport, ApiFailure>({
+    queryKey: scoped(scope, queryKeys.replays(workflowId)),
+    queryFn: ({ signal }) => fetchReplays(workflowId, { signal, base: scope.api }),
   });
 }
 

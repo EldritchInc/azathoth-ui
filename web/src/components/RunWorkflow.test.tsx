@@ -225,6 +225,32 @@ describe("RunWorkflow", () => {
     ]);
   });
 
+  it("replays as its steps say unless told to give the latest answers, or none", async () => {
+    const sent = open();
+    await screen.findByRole("heading", { level: 1, name: "Run summarize" });
+    const replay = (name: string) => {
+      fireEvent.click(
+        within(screen.getByRole("radiogroup", { name: "How the run replays" })).getByRole("radio", {
+          name,
+        }),
+      );
+    };
+
+    expect(screen.getByRole("radio", { name: "As its steps say" })).toBeChecked();
+
+    fireEvent.change(screen.getByLabelText("The run's input, as text"), {
+      target: { value: "A chart." },
+    });
+    replay("Latest answers");
+
+    expect(screen.getByText(/given the latest answer found/)).toBeVisible();
+
+    await run();
+    await screen.findByText("The live run");
+
+    expect(sent).toEqual([{ workflow_id: WORKFLOW.id, input: "A chart.", replay: "latest" }]);
+  });
+
   it("won't label a run that is given nothing", async () => {
     const sent = open();
     await screen.findByRole("heading", { level: 1, name: "Run summarize" });

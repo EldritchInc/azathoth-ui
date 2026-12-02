@@ -1,11 +1,14 @@
+import { originPath, shortId } from "../replays";
 import { STEP_STATE_NAMES, duration, measured, type StepRun } from "../running";
+import { InstanceLink } from "./InstanceLink";
 import { JsonBlock } from "./JsonBlock";
 import styles from "./StepRunPanel.module.css";
 
 /**
  * What the run being shown did with one step: where it is, how long it
- * took and how often it was tried, what it ran on and measured, what it
- * returned and added, and every attempt that failed. A step tried alone is
+ * took and how often it was tried, what it ran on and measured, where an
+ * answer it replayed came from, what it returned and added, and every
+ * attempt that failed. A step tried alone is
  * shown the same way, under a `heading` of its own.
  */
 export function StepRunPanel({
@@ -27,6 +30,7 @@ export function StepRunPanel({
   ].filter((fact) => fact !== null);
   const values = Object.keys(run.values);
   const measures = run.metrics === null ? [] : measured(run.metrics);
+  const origin = run.metrics?.replayed_from ?? null;
 
   return (
     <section className={styles.panel} aria-label={label}>
@@ -55,6 +59,15 @@ export function StepRunPanel({
             </div>
           ))}
         </dl>
+      )}
+      {origin !== null && (
+        <p className={styles.replayed}>
+          Replayed from{" "}
+          <InstanceLink to={originPath(origin)}>
+            run {shortId(origin.run_id)}, step {shortId(origin.step_id)}
+          </InstanceLink>
+          , at no cost: its model wasn&apos;t asked.
+        </p>
       )}
       {run.failures.length > 0 ? (
         <ol className={styles.failures} aria-label="Failed attempts">

@@ -363,6 +363,59 @@ def test_a_run_given_null_is_given_input_and_one_given_none_is_not(
     assert not instance.runs.get(kept(without)).has_input
 
 
+def test_a_run_replays_as_it_is_told_and_as_its_steps_say_when_it_is_not(
+    instance: api.Azathoth,
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    told: list[api.ReplayMode] = []
+    runs = type(instance.runs)
+    run = runs.run
+
+    def spied(self: Any, workflow_id: UUID, **arguments: Any) -> api.RunResult:
+        told.append(arguments["replay"])
+
+        return run(self, workflow_id, **arguments)
+
+    monkeypatch.setattr(runs, "run", spied)
+
+    for body in (
+        {"workflow_id": WORKFLOW_ID, "input": "one two", "replay": "latest"},
+        {"workflow_id": WORKFLOW_ID, "input": "one two", "replay": "off"},
+        {"workflow_id": WORKFLOW_ID, "input": "one two", "replay": "slots"},
+        {"workflow_id": WORKFLOW_ID, "input": "one two"},
+    ):
+        assert finished(client, started(client, body))["result"]["result"] == 2
+
+    assert told == [
+        api.ReplayMode.LATEST,
+        api.ReplayMode.OFF,
+        api.ReplayMode.SLOTS,
+        api.ReplayMode.SLOTS,
+    ]
+
+
+def test_a_workflows_replays_are_read_from_its_runs(
+    client: TestClient,
+) -> None:
+    finished(client, started(client, {"workflow_id": WORKFLOW_ID, "input": "one two"}))
+
+    response = client.get(f"/api/workflows/{WORKFLOW_ID}/replays")
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "workflow_id": WORKFLOW_ID,
+        "configured_runs": 1,
+        "production_runs": 0,
+        "steps": [],
+        "spent_usd": 0.0,
+        "saved_usd": 0.0,
+    }
+    assert refused(client.get(f"/api/workflows/{MISSING_ID}/replays"), 404, "not_found") == (
+        f"Workflow {MISSING_ID} is not configured."
+    )
+
+
 def test_a_file_is_a_runs_input(
     client: TestClient,
 ) -> None:
@@ -445,7 +498,15 @@ def test_a_workflow_that_is_not_configured_is_not_started(
         ),
         (
             {"workflow_id": WORKFLOW_ID, "surprise": True},
-            "A run takes workflow_id, input, file and sensitivity, not surprise.",
+            "A run takes workflow_id, input, file, sensitivity and replay, not surprise.",
+        ),
+        (
+            {"workflow_id": WORKFLOW_ID, "input": "x", "replay": "sometimes"},
+            "replay must be slots, latest or off, not 'sometimes'.",
+        ),
+        (
+            {"workflow_id": WORKFLOW_ID, "input": "x", "replay": 9},
+            "replay must be slots, latest or off, not 9.",
         ),
         ([], 'Send a JSON object, such as {"workflow_id": ..., "input": ...}.'),
     ],

@@ -47,6 +47,7 @@ function InstancePages({ overview }: { readonly overview: ReactNode }) {
       <Route path="workflows/new" element={<NewWorkflow />} />
       <Route path="workflows/:id" element={<WorkflowPage />} />
       <Route path="workflows/:id/runs" element={<WorkflowPage tab="runs" />} />
+      <Route path="workflows/:id/replays" element={<WorkflowPage tab="replays" />} />
       <Route path="workflows/:id/production" element={<WorkflowPage tab="production" />} />
       <Route path="workflows/:id/experiments" element={<WorkflowPage tab="experiments" />} />
       <Route path="workflows/:id/spend" element={<WorkflowPage tab="spend" />} />

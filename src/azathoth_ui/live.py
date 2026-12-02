@@ -66,7 +66,7 @@ TOO_LARGE_MESSAGE: Final = "A run's input may be at most 10 MB, or 14 MB as it i
 
 BODY_MESSAGE: Final = 'Send a JSON object, such as {"workflow_id": ..., "input": ...}.'
 
-START_FIELDS: Final = ("workflow_id", "input", "file", "sensitivity")
+START_FIELDS: Final = ("workflow_id", "input", "file", "sensitivity", "replay")
 """What a body that starts a run may hold."""
 
 STEP_FIELDS: Final = ("document", "step_id", "inputs", "files", "input", "file", "sensitivity")
@@ -462,6 +462,27 @@ def run_input(
     return None
 
 
+def replay_of(
+    value: object,
+) -> api.ReplayMode:
+    """Return how a start tells its run to replay, as its steps say when it does not.
+
+    Raises:
+        InvalidArgumentError: It is not one of Azathoth's replay modes.
+    """
+
+    if value is None:
+        return api.ReplayMode.SLOTS
+
+    if isinstance(value, str):
+        try:
+            return api.ReplayMode(value)
+        except ValueError:
+            pass
+
+    raise api.InvalidArgumentError(f"replay must be slots, latest or off, not {value!r}.")
+
+
 def started(
     run: LiveRun,
 ) -> JSONResponse:
@@ -473,9 +494,12 @@ def started(
 async def start_run(
     request: Request,
 ) -> Response:
-    """`POST /api/live/runs` `{"workflow_id", "input" | "file", "sensitivity"?}`: start a run: 201.
+    """`POST /api/live/runs` `{"workflow_id", "input" | "file", ...}`: start a run: 201.
 
-    A label is given to input only, so one without input is refused before it starts.
+    `sensitivity` and `replay` may be given too. A label is given to input
+    only, so one without input is refused before it starts. `replay` says
+    how the run replays its models' recorded answers: `slots`, as its steps
+    say, unless it is `latest` or `off` (Azathoth's ADR 0153).
     """
 
     body = await start_body(request, START_FIELDS, "run")
@@ -486,6 +510,7 @@ async def start_run(
     workflow_id = uuid_field(body, "workflow_id", "workflow")
     given = run_input(body)
     sensitivity = sensitivity_of(body.get("sensitivity"))
+    replay = replay_of(body.get("replay"))
 
     if sensitivity is not None and given is None:
         raise api.InvalidArgumentError(api.SENSITIVITY_WITHOUT_INPUT_MESSAGE)
@@ -506,6 +531,7 @@ async def start_run(
                 workflow_id,
                 input=given,
                 sensitivity=sensitivity,
+                replay=replay,
                 on_event=on_event,
                 cancel=cancel,
             )
@@ -971,6 +997,7 @@ __all__ = [
     "TooManyRunsError",
     "live_of",
     "live_routes",
+    "replay_of",
     "run_file",
     "start_body",
     "started",

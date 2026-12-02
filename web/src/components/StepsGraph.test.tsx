@@ -552,6 +552,7 @@ describe("StepsGraph showing a run", () => {
                   latency_ms: 840,
                   estimated_cost_usd: 0.0042,
                   effort: null,
+                  replayed_from: null,
                 },
                 hasOutput: true,
                 output: { answer: "Merged." },

@@ -378,7 +378,12 @@ export function measured(metrics: StepMetrics): (readonly [string, string])[] {
     metrics.estimated_cost_usd !== null &&
     (metrics.estimated_cost_usd > 0 || metrics.model !== null)
   ) {
-    facts.push(["Cost", cost(metrics.estimated_cost_usd)]);
+    facts.push([
+      "Cost",
+      metrics.replayed_from === null
+        ? cost(metrics.estimated_cost_usd)
+        : `${cost(metrics.estimated_cost_usd)}, replayed`,
+    ]);
   }
   return facts;
 }

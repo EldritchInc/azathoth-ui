@@ -333,6 +333,22 @@ def workflow_runs(
     return items(instance_of(request).runs.list(workflow_id, limit=limit))
 
 
+def workflow_replays(
+    request: Request,
+) -> Response:
+    """`GET /api/workflows/{id}/replays`: how its steps that ask a model were answered.
+
+    For each step, read from the workflow's configured and production runs:
+    how many answers were asked of its model and how many replayed, what
+    they spent and saved, and how often its model agreed with itself
+    (Azathoth's ADR 0153). It holds no answer.
+    """
+
+    workflow_id = identifier(request, "workflow_id", "workflow")
+
+    return one(instance_of(request).runs.replays(workflow_id))
+
+
 def get_run(
     request: Request,
 ) -> Response:
@@ -501,6 +517,7 @@ def browsing_routes() -> list[Route]:
         Route("/workflows/{workflow_id}/export", export_workflow, methods=["GET"]),
         Route("/workflows/{workflow_id}/diff", workflow_diff, methods=["GET"]),
         Route("/workflows/{workflow_id}/runs", workflow_runs, methods=["GET"]),
+        Route("/workflows/{workflow_id}/replays", workflow_replays, methods=["GET"]),
         Route("/runs/{run_id}", get_run, methods=["GET"]),
         Route("/tools", list_tools, methods=["GET"]),
         Route("/tools/import", import_tool, methods=["POST"]),

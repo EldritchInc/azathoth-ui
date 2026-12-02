@@ -264,6 +264,12 @@ export interface RunSummary {
   readonly feedback: FeedbackDisposition | null;
 }
 
+/** Where a replayed answer came from: a step of an earlier run (Azathoth's ADR 0153). */
+export interface ReplayOrigin {
+  readonly run_id: string;
+  readonly step_id: string;
+}
+
 /** What a step's strategy measured as it ran; what it did not measure is null. */
 export interface StepMetrics {
   readonly provider: string | null;
@@ -275,6 +281,11 @@ export interface StepMetrics {
   readonly estimated_cost_usd: number | null;
   /** The effort its model was asked for, or `null` when it was asked for none. */
   readonly effort: string | null;
+  /**
+   * The run and step whose answer it gave again instead of asking its model,
+   * or `null` when it asked; a replayed answer cost nothing.
+   */
+  readonly replayed_from: ReplayOrigin | null;
 }
 
 /** One attempt of a step that failed. */
@@ -2777,5 +2788,85 @@ export function isDocumentExport(value: unknown): value is DocumentExport {
     typeof value.text === "string" &&
     typeof value.file_name === "string" &&
     (value.sensitivity === null || isSensitivity(value.sensitivity))
+  );
+}
+
+/**
+ * How a configured run replays its models' recorded answers (Azathoth's ADR
+ * 0153): as each step says, the latest answer found for every step that asks
+ * a model, or not at all.
+ */
+export type ReplayMode = "slots" | "latest" | "off";
+
+/** Every replay mode, in the order the editor offers them. */
+export const REPLAY_MODES: readonly ReplayMode[] = ["slots", "latest", "off"];
+
+/** How one step that asks a model was answered across a workflow's runs (ADR 0153). */
+export interface ReplayedStep {
+  readonly step_id: string;
+  /** The slots it keeps in the workflow's latest revision, or `null` when it doesn't replay. */
+  readonly replay_slots: number | null;
+  /** `model` or `step`, its scope in the latest revision, or `null`. */
+  readonly replay_scope: string | null;
+  readonly asked: number;
+  readonly replayed: number;
+  /** What the asked answers whose cost is known cost. */
+  readonly spent_usd: number;
+  readonly unpriced_asked: number;
+  /** What the replayed answers' sources cost, when their cost is known. */
+  readonly saved_usd: number;
+  /** Replayed answers that saved an amount nobody knows. */
+  readonly unpriced_replayed: number;
+  /** Asked answers that share their key with another asked answer. */
+  readonly compared: number;
+  /** How many of those are their key's most common answer. */
+  readonly agreeing: number;
+}
+
+/**
+ * How a workflow's steps that ask a model were answered, read from its
+ * configured and production runs: counts and money, never an answer.
+ */
+export interface ReplayReport {
+  readonly workflow_id: string;
+  readonly configured_runs: number;
+  readonly production_runs: number;
+  readonly steps: readonly ReplayedStep[];
+  readonly spent_usd: number;
+  readonly saved_usd: number;
+}
+
+function isMoney(value: unknown): value is number {
+  return isNumber(value) && value >= 0;
+}
+
+function isReplayedStep(value: unknown): value is ReplayedStep {
+  return (
+    isRecord(value) &&
+    typeof value.step_id === "string" &&
+    (value.replay_slots === null || isCount(value.replay_slots)) &&
+    isTextOrNull(value.replay_scope) &&
+    isCount(value.asked) &&
+    isCount(value.replayed) &&
+    isMoney(value.spent_usd) &&
+    isCount(value.unpriced_asked) &&
+    isMoney(value.saved_usd) &&
+    isCount(value.unpriced_replayed) &&
+    isCount(value.compared) &&
+    isCount(value.agreeing)
+  );
+}
+
+/** Returns whether a value is a workflow's replay report. */
+export function isReplayReport(value: unknown): value is ReplayReport {
+  return (
+    isRecord(value) &&
+    typeof value.workflow_id === "string" &&
+    isCount(value.configured_runs) &&
+    isCount(value.production_runs) &&
+    Array.isArray(value.steps) &&
+    value.steps.every(isReplayedStep) &&
+    isMoney(value.spent_usd) &&
+    isMoney(value.saved_usd)
   );
 }
