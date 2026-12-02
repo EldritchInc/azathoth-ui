@@ -209,6 +209,11 @@ button[aria-busy="true"] .refresh {
   }
 }
 
+.efforts {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
 .private {
   justify-self: start;
   padding: 0.05rem 0.5rem;

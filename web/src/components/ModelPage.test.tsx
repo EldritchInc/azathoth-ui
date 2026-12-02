@@ -115,6 +115,29 @@ describe("ModelPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the efforts a model takes, or says it takes none", async () => {
+    open("/models/openrouter/acme/large", {
+      ...ANSWERS,
+      "/api/models": [
+        200,
+        {
+          items: [{ ...LARGE_MODEL, efforts: ["low", "medium", "high"] }, SMALL_MODEL],
+          listed_at: LISTED_AT,
+        },
+      ],
+    });
+
+    const efforts = await screen.findByText("Efforts");
+
+    expect(efforts.nextElementSibling).toHaveTextContent("lowmediumhigh");
+  });
+
+  it("says a model takes no effort when it takes none", async () => {
+    open("/models/openrouter/acme/small%3Afree");
+
+    expect(await screen.findByText("Takes none")).toBeVisible();
+  });
+
   it("finds a model by an identifier with colons, and says what its provider does not publish", async () => {
     open("/models/bedrock/zeta.mini-v1");
 

@@ -55,7 +55,7 @@ import {
 } from "../forms";
 import type { ModelSummary } from "../api/types";
 import { titleOf } from "../problems";
-import { modelPath, nameOf, searchOf } from "../models";
+import { modelPath, nameOf, searchOf, variantName, variantOf, variantsOf } from "../models";
 import { useList, useMatching, useModels } from "../queries";
 import { filterFor, meets, needsOf } from "../selection";
 import { useDebounced } from "../useDebounced";
@@ -557,12 +557,41 @@ const MATCHING_DELAY_MS = 250;
  * stand, as Azathoth matches them, and how many more the providers serve,
  * with a link to the catalog filtered as near to its needs as it can be.
  */
+/** What fixing a step on a model does: always run it on that model, at an effort or at none. */
+type Fix = (model: ModelSummary, effort: string | null) => void;
+
+/** Each model given as an option, and, under it, each of its efforts as one of its own. */
+function ModelOptions({ models }: { readonly models: readonly ModelSummary[] }) {
+  return models.flatMap((model) =>
+    variantsOf(model).map(({ identifier, effort }) => (
+      <option key={identifier} value={identifier}>
+        {variantName(model, effort)}
+      </option>
+    )),
+  );
+}
+
+/** Returns the model and effort an option of `ModelOptions` stands for, or `undefined`. */
+function chosen(
+  models: readonly ModelSummary[],
+  value: string,
+): { readonly model: ModelSummary; readonly effort: string | null } | undefined {
+  for (const model of models) {
+    const variant = variantsOf(model).find((each) => each.identifier === value);
+
+    if (variant !== undefined) {
+      return { model, effort: variant.effort };
+    }
+  }
+  return undefined;
+}
+
 function Matches({
   requirements,
   onFix,
 }: {
   readonly requirements: JsonObject;
-  readonly onFix: (model: ModelSummary) => void;
+  readonly onFix: Fix;
 }) {
   const asked = useDebounced(requirements, MATCHING_DELAY_MS);
   const matched = useMatching(asked);
@@ -615,19 +644,15 @@ function Matches({
               className={styles.select}
               value=""
               onChange={(event) => {
-                const model = local.find((each) => each.identifier === event.target.value);
+                const picked = chosen(local, event.target.value);
 
-                if (model !== undefined) {
-                  onFix(model);
+                if (picked !== undefined) {
+                  onFix(picked.model, picked.effort);
                 }
               }}
             >
               <option value="">Whichever meets these needs</option>
-              {local.map((model) => (
-                <option key={model.identifier} value={model.identifier}>
-                  {nameOf(model)}
-                </option>
-              ))}
+              <ModelOptions models={local} />
             </select>
           )}
         </Field>
@@ -648,19 +673,23 @@ function Matches({
 }
 
 /**
- * Which model a step always runs on, chosen from the local portfolio: the
- * one it runs on now first, whether or not the portfolio holds it.
+ * Which model a step always runs on, chosen from the local portfolio, each
+ * model at each effort it takes too: the one it runs on now first, whether
+ * or not the portfolio holds it.
  */
 function FixedChoice({
   identifier,
+  effort,
   onFix,
 }: {
   readonly identifier: string | null;
-  readonly onFix: (model: ModelSummary) => void;
+  readonly effort: string | null;
+  readonly onFix: Fix;
 }) {
   const models = useModels();
   const held = (models.data?.items ?? []).filter((model) => model.authorized);
-  const listed = identifier === null || held.some((model) => model.identifier === identifier);
+  const current = identifier === null ? null : variantOf(identifier, effort);
+  const listed = current === null || chosen(held, current) !== undefined;
 
   return (
     <Field label="Always use">
@@ -668,30 +697,35 @@ function FixedChoice({
         <select
           id={field}
           className={styles.select}
-          value={identifier ?? ""}
+          value={current ?? ""}
           onChange={(event) => {
-            const model = held.find((each) => each.identifier === event.target.value);
+            const picked = chosen(held, event.target.value);
 
-            if (model !== undefined) {
-              onFix(model);
+            if (picked !== undefined) {
+              onFix(picked.model, picked.effort);
             }
           }}
         >
-          {identifier === null && <option value="">No model yet</option>}
-          {identifier !== null && !listed && <option value={identifier}>{identifier}</option>}
-          {held.map((model) => (
-            <option key={model.identifier} value={model.identifier}>
-              {nameOf(model)}
-            </option>
-          ))}
+          {current === null && <option value="">No model yet</option>}
+          {current !== null && !listed && <option value={current}>{current}</option>}
+          <ModelOptions models={held} />
         </select>
       )}
     </Field>
   );
 }
 
-/** Whether the providers serve the model a step always runs on, and the local portfolio holds it. */
-function Fixed({ identifier }: { readonly identifier: string }) {
+/**
+ * Whether the providers serve the model a step always runs on, the local
+ * portfolio holds it, and it takes the effort the step asks for.
+ */
+function Fixed({
+  identifier,
+  effort,
+}: {
+  readonly identifier: string;
+  readonly effort: string | null;
+}) {
   const models = useModels();
 
   if (models.data === undefined) {
@@ -710,6 +744,9 @@ function Fixed({ identifier }: { readonly identifier: string }) {
       {model.authorized
         ? " is served now, and in your local portfolio."
         : " is served now. It isn't in your local portfolio, which a step that always runs on one model doesn't choose from."}
+      {effort !== null &&
+        !model.efforts.includes(effort) &&
+        ` It doesn't take ${effort} effort, so the step can't run on it.`}
     </p>
   );
 }
@@ -717,13 +754,14 @@ function Fixed({ identifier }: { readonly identifier: string }) {
 function Model({ editing }: { readonly editing: Editing }) {
   const { id, step, change } = editing;
   const selection = asObject(asObject(step.specification).model_selection);
-  const fix = (model: ModelSummary): void => {
-    change((current) => setFixedModel(current, id, model));
+  const fix: Fix = (model, effort) => {
+    change((current) => setFixedModel(current, id, model, effort));
   };
 
   if (!isObject(selection.requirements)) {
     const provider = asText(selection.provider);
     const model = asText(selection.model);
+    const effort = asText(selection.effort);
     const identifier = provider !== null && model !== null ? `${provider}/${model}` : null;
 
     return (
@@ -731,10 +769,12 @@ function Model({ editing }: { readonly editing: Editing }) {
         <p className={styles.quiet}>
           {model === null
             ? "It names no model, nor what one needs."
-            : `Always ${model}${provider === null ? "" : `, from ${provider}`}.`}
+            : `Always ${model}${provider === null ? "" : `, from ${provider}`}${
+                effort === null ? "" : `, at ${effort} effort`
+              }.`}
         </p>
-        {identifier !== null && <Fixed identifier={identifier} />}
-        <FixedChoice identifier={identifier} onFix={fix} />
+        {identifier !== null && <Fixed identifier={identifier} effort={effort} />}
+        <FixedChoice identifier={identifier} effort={effort} onFix={fix} />
         <button
           type="button"
           className={styles.makeResult}

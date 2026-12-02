@@ -201,6 +201,16 @@ function Facts({ model }: { readonly model: ModelSummary }) {
           <Tags names={model.capabilities} />
         </dd>
       </div>
+      <div className={styles.wide}>
+        <dt>Efforts</dt>
+        <dd>
+          {model.efforts.length === 0 ? (
+            <span className={styles.unknown}>Takes none</span>
+          ) : (
+            <Tags names={model.efforts} />
+          )}
+        </dd>
+      </div>
     </dl>
   );
 }

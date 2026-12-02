@@ -34,6 +34,7 @@ import {
   setOutputFormat,
   setOutputPath,
   setPromptText,
+  setFixedModel,
   setRequirements,
   setResult,
   setRetry,
@@ -342,6 +343,19 @@ describe("what a step is", () => {
     };
 
     expect(setRequirements(fixed, SUMMARIZE, { require_known_pricing: true })).toEqual(fixed);
+  });
+
+  it("fixes a prompt on a model, at an effort only when one is given", () => {
+    const model = { provider: "openrouter", model: "acme/large" };
+    const low = setFixedModel(DOCUMENT, SUMMARIZE, model, "low");
+
+    expect(step(low, SUMMARIZE).specification).toMatchObject({
+      model_selection: { provider: "openrouter", model: "acme/large", effort: "low" },
+    });
+    expect(
+      (step(setFixedModel(low, SUMMARIZE, model), SUMMARIZE).specification as JsonObject)
+        .model_selection,
+    ).toEqual(model);
   });
 
   it("changes the tool a tool step runs, and no prompt's", () => {

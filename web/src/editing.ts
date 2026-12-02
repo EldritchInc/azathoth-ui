@@ -518,15 +518,23 @@ export function setRequirements(document: JsonObject, id: string, change: JsonOb
   });
 }
 
-/** Returns the document with a prompt step always running on one model, as Azathoth names it. */
+/**
+ * Returns the document with a prompt step always running on one model, as
+ * Azathoth names it, at an effort when one is given (Azathoth's ADR 0152).
+ */
 export function setFixedModel(
   document: JsonObject,
   id: string,
   model: { readonly provider: string; readonly model: string },
+  effort: string | null = null,
 ): JsonObject {
   return updateSpecification(document, id, (specification) => ({
     ...specification,
-    model_selection: { provider: model.provider, model: model.model },
+    model_selection: {
+      provider: model.provider,
+      model: model.model,
+      ...(effort === null ? {} : { effort }),
+    },
   }));
 }
 

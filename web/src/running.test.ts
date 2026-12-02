@@ -396,6 +396,7 @@ describe("measured", () => {
     total_tokens: 1280,
     latency_ms: 1840,
     estimated_cost_usd: 0.25,
+    effort: null,
   };
 
   it("says what a strategy measured, leaving out what it did not", () => {
@@ -433,8 +434,16 @@ describe("measured", () => {
         total_tokens: null,
         latency_ms: null,
         estimated_cost_usd: null,
+        effort: null,
       }),
     ).toEqual([]);
+  });
+
+  it("says the effort a model was asked for, after the model", () => {
+    expect(measured({ ...metrics, effort: "low" }).slice(0, 2)).toEqual([
+      ["Model", "openrouter/acme/large"],
+      ["Effort", "low"],
+    ]);
   });
 
   it("prices to the cent, or to four places below one", () => {

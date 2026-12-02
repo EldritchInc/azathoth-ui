@@ -40,7 +40,13 @@ export interface Needs {
 /** How a prompt step chooses its model. */
 export type Selection =
   | { readonly kind: "needs"; readonly needs: Needs }
-  | { readonly kind: "fixed"; readonly identifier: string };
+  | {
+      readonly kind: "fixed";
+      /** The model's own identifier, without its effort. */
+      readonly identifier: string;
+      /** The effort it asks the model for, or `null` when it asks for none. */
+      readonly effort: string | null;
+    };
 
 function textsOr(value: JsonValue | undefined, fallback: readonly string[]): string[] {
   return value === undefined
@@ -79,7 +85,7 @@ export function selectionOf(step: JsonObject): Selection | null {
 
   return provider === null || model === null || provider === "" || model === ""
     ? null
-    : { kind: "fixed", identifier: `${provider}/${model}` };
+    : { kind: "fixed", identifier: `${provider}/${model}`, effort: asText(selection.effort) };
 }
 
 function atLeast(known: number | null, least: number | null): boolean {

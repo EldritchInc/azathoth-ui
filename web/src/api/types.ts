@@ -164,6 +164,11 @@ export interface ModelSummary {
   readonly maximum_output_tokens: number | null;
   readonly input_usd_per_million_tokens: number | null;
   readonly output_usd_per_million_tokens: number | null;
+  /**
+   * The efforts it takes, least first, each a variant of it named
+   * `<provider>/<model>@<effort>` (Azathoth's ADR 0152); most take none.
+   */
+  readonly efforts: readonly string[];
   /** Whether the local portfolio holds it. */
   readonly authorized: boolean;
   readonly command: string;
@@ -268,6 +273,8 @@ export interface StepMetrics {
   readonly total_tokens: number | null;
   readonly latency_ms: number | null;
   readonly estimated_cost_usd: number | null;
+  /** The effort its model was asked for, or `null` when it was asked for none. */
+  readonly effort: string | null;
 }
 
 /** One attempt of a step that failed. */

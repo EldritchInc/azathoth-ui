@@ -238,6 +238,9 @@ function ModelRow({
             {nameOf(model)}
           </InstanceLink>
           <code className={styles.identifier}>{model.identifier}</code>
+          {model.efforts.length > 0 && (
+            <span className={styles.efforts}>Efforts: {model.efforts.join(", ")}</span>
+          )}
           {receivesRestricted && (
             <span className={styles.private} title="Declared to neither retain nor train on data">
               Takes restricted input

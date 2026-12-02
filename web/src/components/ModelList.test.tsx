@@ -157,6 +157,27 @@ describe("ModelList", () => {
     expect(screen.getByText(/^Asked/)).toBeInTheDocument();
   });
 
+  it("names the efforts a model takes under its identifier", async () => {
+    renderAt(<ModelList />, {
+      path: "/models",
+      answers: {
+        ...SERVER,
+        "/api/models": [
+          200,
+          {
+            items: [{ ...LARGE_MODEL, efforts: ["low", "high"] }, SMALL_MODEL],
+            listed_at: LISTED_AT,
+          },
+        ],
+      },
+    });
+
+    await screen.findByRole("link", { name: "Acme Large" });
+
+    expect(within(rowOf("Acme Large")).getByText("Efforts: low, high")).toBeVisible();
+    expect(within(rowOf("Acme Small (free)")).queryByText(/^Efforts/)).toBeNull();
+  });
+
   it("marks each model declared to neither retain nor train on data", async () => {
     const server = portfolioServer();
     const fetcher: typeof fetch = (input, init) =>

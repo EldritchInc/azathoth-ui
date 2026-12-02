@@ -79,6 +79,7 @@ describe("selectionOf", () => {
     expect(selectionOf(fixed ?? {})).toEqual({
       kind: "fixed",
       identifier: "openrouter/acme/small:free",
+      effort: null,
     });
     expect(selectionOf(select ?? {})).toBeNull();
     expect(

@@ -160,7 +160,11 @@ def variant_key(
 def models_of(
     document: Mapping[str, object],
 ) -> list[str]:
-    """Return the models a workflow's steps always use, each once, in the order they are named."""
+    """Return the models a workflow's steps always use, each once, in the order they are named.
+
+    A step that asks its model for an effort uses that variant of it,
+    `<provider>/<model>@<effort>`, as Azathoth names it.
+    """
 
     models: list[str] = []
 
@@ -174,7 +178,10 @@ def models_of(
             provider, model = selection.get("provider"), selection.get("model")
 
             if isinstance(provider, str) and isinstance(model, str):
-                identifier = f"{provider}/{model}"
+                effort = selection.get("effort")
+                identifier = f"{provider}/{model}" + (
+                    f"@{effort}" if isinstance(effort, str) and effort else ""
+                )
 
                 if identifier not in models:
                     models.append(identifier)

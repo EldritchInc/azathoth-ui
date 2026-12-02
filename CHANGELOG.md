@@ -14,6 +14,13 @@ recorded answers.
   its guide; never what a variable holds. `GET /api/editor` names the
   providers the editor's instance reaches, all of them now rather than
   only OpenRouter and Bedrock.
+- A model's efforts are named on the Models page and on its own page.
+  "Always use" offers each model at each effort it takes, as "Acme Large,
+  low effort", and choosing one sets the step's `effort`; the model alone
+  sets none. A step asking for an effort its model doesn't take says it
+  can't run on it. A run's step names the effort its model was asked for,
+  and a workflow that always uses a model at an effort names that
+  variant, `<provider>/<model>@<effort>`.
 - A step is named by what it does: its name, then its description, its
   message or its tool, with a long name shortened in the middle. A step
   that runs a workflow names it, linked to its page.
