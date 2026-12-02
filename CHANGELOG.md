@@ -21,6 +21,12 @@ recorded answers.
   can't run on it. A run's step names the effort its model was asked for,
   and a workflow that always uses a model at an effort names that
   variant, `<provider>/<model>@<effort>`.
+- A step chosen by its needs may ask for efforts, as "Minimal", "Low",
+  "Medium" and "High" under its needs. It then runs on a matching model at
+  each effort asked that the model takes, and never on one that takes
+  none: the step lists those variants, "Acme Large, low effort", and "Or
+  always use one of them" offers only them. Unchecking every effort
+  removes `efforts` from the step.
 - A step is named by what it does: its name, then its description, its
   message or its tool, with a long name shortened in the middle. A step
   that runs a workflow names it, linked to its page.

@@ -501,6 +501,36 @@ export function setOutputFormat(
   );
 }
 
+/**
+ * Returns the document with the efforts a prompt step's needs ask for
+ * changed; asking for none leaves them out, as a new step's needs do.
+ */
+export function setEfforts(
+  document: JsonObject,
+  id: string,
+  efforts: readonly string[],
+): JsonObject {
+  return updateSpecification(document, id, (specification) => {
+    const selection = asObject(specification.model_selection);
+
+    if (!isObject(selection.requirements)) {
+      return specification;
+    }
+
+    const rest = Object.fromEntries(
+      Object.entries(selection.requirements).filter(([key]) => key !== "efforts"),
+    );
+
+    return {
+      ...specification,
+      model_selection: {
+        ...selection,
+        requirements: efforts.length === 0 ? rest : { ...rest, efforts: [...efforts] },
+      },
+    };
+  });
+}
+
 /** Returns the document with some of what a prompt step's model needs changed. */
 export function setRequirements(document: JsonObject, id: string, change: JsonObject): JsonObject {
   return updateSpecification(document, id, (specification) => {

@@ -292,6 +292,15 @@
   border: 0;
 }
 
+.checksLegend {
+  grid-column: 1 / -1;
+  margin-bottom: 0.1rem;
+  padding: 0;
+  color: var(--faint);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .check {
   display: flex;
   align-items: center;

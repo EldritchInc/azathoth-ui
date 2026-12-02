@@ -19,6 +19,7 @@ import {
   replaceStep,
   setCondition,
   setFailurePolicy,
+  setEfforts,
   setFixedModel,
   setInputSource,
   setMessage,
@@ -55,9 +56,17 @@ import {
 } from "../forms";
 import type { ModelSummary } from "../api/types";
 import { titleOf } from "../problems";
-import { modelPath, nameOf, searchOf, variantName, variantOf, variantsOf } from "../models";
+import {
+  EFFORTS,
+  modelPath,
+  nameOf,
+  searchOf,
+  variantName,
+  variantOf,
+  variantsOf,
+} from "../models";
 import { useList, useMatching, useModels } from "../queries";
-import { filterFor, meets, needsOf } from "../selection";
+import { filterFor, meets, needsOf, variantsMeeting, type Variant } from "../selection";
 import { useDebounced } from "../useDebounced";
 import { InstanceLink } from "./InstanceLink";
 import styles from "./StepForm.module.css";
@@ -560,30 +569,27 @@ const MATCHING_DELAY_MS = 250;
 /** What fixing a step on a model does: always run it on that model, at an effort or at none. */
 type Fix = (model: ModelSummary, effort: string | null) => void;
 
-/** Each model given as an option, and, under it, each of its efforts as one of its own. */
-function ModelOptions({ models }: { readonly models: readonly ModelSummary[] }) {
-  return models.flatMap((model) =>
-    variantsOf(model).map(({ identifier, effort }) => (
+/** Returns each model, and, after it, each of its efforts as a variant of its own. */
+function everyVariant(models: readonly ModelSummary[]): Variant[] {
+  return models.flatMap((model) => variantsOf(model).map(({ effort }) => ({ model, effort })));
+}
+
+/** Each variant given as an option. */
+function ModelOptions({ variants }: { readonly variants: readonly Variant[] }) {
+  return variants.map(({ model, effort }) => {
+    const identifier = variantOf(model.identifier, effort);
+
+    return (
       <option key={identifier} value={identifier}>
         {variantName(model, effort)}
       </option>
-    )),
-  );
+    );
+  });
 }
 
-/** Returns the model and effort an option of `ModelOptions` stands for, or `undefined`. */
-function chosen(
-  models: readonly ModelSummary[],
-  value: string,
-): { readonly model: ModelSummary; readonly effort: string | null } | undefined {
-  for (const model of models) {
-    const variant = variantsOf(model).find((each) => each.identifier === value);
-
-    if (variant !== undefined) {
-      return { model, effort: variant.effort };
-    }
-  }
-  return undefined;
+/** Returns the variant an option of `ModelOptions` stands for, or `undefined`. */
+function chosen(variants: readonly Variant[], value: string): Variant | undefined {
+  return variants.find(({ model, effort }) => variantOf(model.identifier, effort) === value);
 }
 
 function Matches({
@@ -609,7 +615,8 @@ function Matches({
   }
 
   const needs = needsOf(requirements);
-  const local = matched.data;
+  const local = variantsMeeting(matched.data, needs);
+  const choices = needs.efforts.length === 0 ? everyVariant(matched.data) : local;
   const elsewhere = (models.data?.items ?? []).filter(
     (model) => !model.authorized && meets(model, needs),
   ).length;
@@ -628,9 +635,11 @@ function Matches({
       </p>
       {local.length > 0 && (
         <ul className={styles.matchList}>
-          {local.slice(0, NAMED_MATCHES).map((model) => (
-            <li key={model.identifier}>
-              <InstanceLink to={modelPath(model.identifier)}>{nameOf(model)}</InstanceLink>
+          {local.slice(0, NAMED_MATCHES).map(({ model, effort }) => (
+            <li key={variantOf(model.identifier, effort)}>
+              <InstanceLink to={modelPath(model.identifier)}>
+                {variantName(model, effort)}
+              </InstanceLink>
             </li>
           ))}
           {more > 0 && <li className={styles.quiet}>and {more} more</li>}
@@ -644,7 +653,7 @@ function Matches({
               className={styles.select}
               value=""
               onChange={(event) => {
-                const picked = chosen(local, event.target.value);
+                const picked = chosen(choices, event.target.value);
 
                 if (picked !== undefined) {
                   onFix(picked.model, picked.effort);
@@ -652,7 +661,7 @@ function Matches({
               }}
             >
               <option value="">Whichever meets these needs</option>
-              <ModelOptions models={local} />
+              <ModelOptions variants={choices} />
             </select>
           )}
         </Field>
@@ -687,7 +696,7 @@ function FixedChoice({
   readonly onFix: Fix;
 }) {
   const models = useModels();
-  const held = (models.data?.items ?? []).filter((model) => model.authorized);
+  const held = everyVariant((models.data?.items ?? []).filter((model) => model.authorized));
   const current = identifier === null ? null : variantOf(identifier, effort);
   const listed = current === null || chosen(held, current) !== undefined;
 
@@ -708,7 +717,7 @@ function FixedChoice({
         >
           {current === null && <option value="">No model yet</option>}
           {current !== null && !listed && <option value={current}>{current}</option>}
-          <ModelOptions models={held} />
+          <ModelOptions variants={held} />
         </select>
       )}
     </Field>
@@ -790,6 +799,7 @@ function Model({ editing }: { readonly editing: Editing }) {
 
   const requirements = selection.requirements;
   const capabilities = asList(requirements.required_capabilities);
+  const needs = needsOf(requirements);
   const need = (field: string, value: JsonValue): void => {
     change((current) => setRequirements(current, id, { [field]: value }), `${id}.${field}`);
   };
@@ -818,6 +828,31 @@ function Model({ editing }: { readonly editing: Editing }) {
               }}
             />
             {label}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className={styles.checks}>
+        <legend className={styles.checksLegend}>Efforts</legend>
+        {EFFORTS.map((effort) => (
+          <label key={effort} className={styles.check}>
+            <input
+              type="checkbox"
+              checked={needs.efforts.includes(effort)}
+              onChange={(event) => {
+                const { checked } = event.target;
+
+                change((current) =>
+                  setEfforts(
+                    current,
+                    id,
+                    EFFORTS.filter((each) =>
+                      each === effort ? checked : needs.efforts.includes(each),
+                    ),
+                  ),
+                );
+              }}
+            />
+            {effort.charAt(0).toUpperCase() + effort.slice(1)}
           </label>
         ))}
       </fieldset>

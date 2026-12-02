@@ -7,6 +7,10 @@
  * repeats Azathoth's `ModelQuery.matches` only for the hints about models
  * outside the portfolio, which Azathoth does not match yet: how many more
  * the providers serve, and the steps a model could serve once it is added.
+ *
+ * A step that asks for efforts runs on each matching model's variants at
+ * those it takes, and never on a model that takes none of them (Azathoth's
+ * ADR 0152): `variantsMeeting` says which, from the models Azathoth matched.
  */
 
 import type { ModelSummary } from "./api/types";
@@ -20,7 +24,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "./editing";
-import { CAPABILITIES, MODALITIES, NO_FILTER, type ModelFilter } from "./models";
+import { CAPABILITIES, EFFORTS, MODALITIES, NO_FILTER, type ModelFilter } from "./models";
 import { titleOf } from "./problems";
 
 /** What a prompt step needs of its model; a need left out is any. */
@@ -35,6 +39,8 @@ export interface Needs {
   readonly inputPrice: number | null;
   readonly outputPrice: number | null;
   readonly knownPricing: boolean;
+  /** The efforts it asks for, least first; none asks the model for none. */
+  readonly efforts: readonly string[];
 }
 
 /** How a prompt step chooses its model. */
@@ -69,6 +75,7 @@ export function needsOf(requirements: JsonObject): Needs {
     inputPrice: numberOf(requirements.maximum_input_usd_per_million_tokens),
     outputPrice: numberOf(requirements.maximum_output_usd_per_million_tokens),
     knownPricing: requirements.require_known_pricing === true,
+    efforts: EFFORTS.filter((effort) => textsOr(requirements.efforts, []).includes(effort)),
   };
 }
 
@@ -109,8 +116,30 @@ export function meets(model: ModelSummary, needs: Needs): boolean {
     atLeast(model.context_window_tokens, needs.context) &&
     atLeast(model.maximum_output_tokens, needs.output) &&
     (needs.inputPrice === null || (input !== null && input <= needs.inputPrice)) &&
-    (needs.outputPrice === null || (output !== null && output <= needs.outputPrice))
+    (needs.outputPrice === null || (output !== null && output <= needs.outputPrice)) &&
+    (needs.efforts.length === 0 || needs.efforts.some((effort) => model.efforts.includes(effort)))
   );
+}
+
+/** One model a step could run on, at the effort it would ask for, or at none. */
+export interface Variant {
+  readonly model: ModelSummary;
+  readonly effort: string | null;
+}
+
+/**
+ * Returns what a step whose needs the models meet would run on: each model,
+ * or, when it asks for efforts, each model's variants at those it takes, in
+ * the order of the efforts; a model that takes none of them is left out.
+ */
+export function variantsMeeting(models: readonly ModelSummary[], needs: Needs): Variant[] {
+  return needs.efforts.length === 0
+    ? models.map((model) => ({ model, effort: null }))
+    : models.flatMap((model) =>
+        needs.efforts
+          .filter((effort) => model.efforts.includes(effort))
+          .map((effort) => ({ model, effort })),
+      );
 }
 
 /** A workflow, as far as the editor needs one to find the steps that could use a model. */

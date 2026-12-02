@@ -35,6 +35,7 @@ import {
   setOutputPath,
   setPromptText,
   setFixedModel,
+  setEfforts,
   setRequirements,
   setResult,
   setRetry,
@@ -326,6 +327,22 @@ describe("what a step is", () => {
       },
     });
     expect(setRequirements(DOCUMENT, PICK, { require_known_pricing: true })).toEqual(DOCUMENT);
+  });
+
+  it("asks a prompt's model for efforts, and for none when none is left", () => {
+    const asked = setEfforts(DOCUMENT, SUMMARIZE, ["low", "high"]);
+
+    expect(step(asked, SUMMARIZE).specification).toMatchObject({
+      model_selection: { requirements: { required_capabilities: [], efforts: ["low", "high"] } },
+    });
+    expect(
+      asObject(
+        asObject(
+          asObject(step(setEfforts(asked, SUMMARIZE, []), SUMMARIZE).specification).model_selection,
+        ).requirements,
+      ),
+    ).not.toHaveProperty("efforts");
+    expect(setEfforts(DOCUMENT, PICK, ["low"])).toEqual(DOCUMENT);
   });
 
   it("leaves a model chosen by name to its name", () => {

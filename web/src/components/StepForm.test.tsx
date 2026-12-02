@@ -377,6 +377,50 @@ describe("StepForm for a prompt step", () => {
     });
   });
 
+  it("asks its model for efforts, and for none once none is checked", () => {
+    const { step } = open(SUMMARIZE);
+    const requirements = () =>
+      asObject(asObject(asObject(step().specification).model_selection).requirements);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "High" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Low" }));
+
+    expect(requirements().efforts).toEqual(["low", "high"]);
+    expect(screen.getByRole("group", { name: "Efforts" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "High" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Low" }));
+
+    expect(requirements()).not.toHaveProperty("efforts");
+  });
+
+  it("lists the models that meet its needs at each effort asked, and fixes one", async () => {
+    const { step } = open(SUMMARIZE, VALID_DOCUMENT, [], thinking);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Low" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Medium" }));
+
+    expect(
+      await screen.findByText("1 model in your local portfolio meets these needs:"),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Acme Large, low effort" })).toBeVisible();
+
+    const one = choice("Or always use one of them");
+
+    expect([...one.options].map((option) => option.textContent)).toEqual([
+      "Whichever meets these needs",
+      "Acme Large, low effort",
+    ]);
+
+    type(one, "openrouter/acme/large@low");
+
+    expect(asObject(step().specification).model_selection).toEqual({
+      provider: "openrouter",
+      model: "acme/large",
+      effort: "low",
+    });
+  });
+
   it("says when the model a step always runs on doesn't take the effort it asks for", async () => {
     open(SUMMARIZE, fixedTo("openrouter", "acme/large", "medium"), [], thinking);
 
