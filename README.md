@@ -155,6 +155,14 @@ the editor then reaches it as Azathoth does, running that command when it
 needs a fresh token, and the Remotes page shows the command instead of a
 variable
 ([ADR 0017](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0017-a-remotes-token-from-its-command.md)).
+A workflow's graph calls each step by what it does: its name, its
+description, or the message it gives as it runs, with its tool beside it.
+A step that runs another workflow, as `map_workflow` does, names that
+workflow on its node, "Maps count one", and Open draws that workflow inside
+the step, read-only, its own steps opening in turn three workflows deep. A
+step's details never run off their panel: a long constant shows in short
+and unfolds to the whole of it
+([ADR 0020](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0020-seeing-inside-a-step.md)).
 [ADR 0001](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0001-local-server-security.md) explains how the server
 keeps other sites and other users out.
 
