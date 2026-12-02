@@ -15,7 +15,7 @@ import { Mark } from "./Mark";
 import styles from "./Rail.module.css";
 import { ThemeSwitch } from "./ThemeSwitch";
 
-type IconName = Kind | "overview" | "goals" | "models" | "judges" | "spend" | "remotes";
+type IconName = Kind | "overview" | "goals" | "models" | "judges" | "spend" | "setup" | "remotes";
 
 const ICONS: Record<IconName, ReactNode> = {
   overview: (
@@ -66,6 +66,13 @@ const ICONS: Record<IconName, ReactNode> = {
       <ellipse cx="12" cy="7" rx="7" ry="3" />
       <path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7" />
       <path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5" />
+    </>
+  ),
+  setup: (
+    <>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
     </>
   ),
   remotes: (
@@ -254,6 +261,10 @@ export function Rail({
         <ModelsLink />
         <JudgesLink />
         <SpendLink />
+        <InstanceNavLink className={styles.item} to="/setup">
+          <Icon name="setup" />
+          <span className={styles.label}>Setup</span>
+        </InstanceNavLink>
         <RunningLink />
         <p className={styles.section}>Sharing</p>
         <RemotesLink />

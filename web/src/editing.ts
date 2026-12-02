@@ -501,6 +501,36 @@ export function setOutputFormat(
   );
 }
 
+/**
+ * Returns the document with the efforts a prompt step's needs ask for
+ * changed; asking for none leaves them out, as a new step's needs do.
+ */
+export function setEfforts(
+  document: JsonObject,
+  id: string,
+  efforts: readonly string[],
+): JsonObject {
+  return updateSpecification(document, id, (specification) => {
+    const selection = asObject(specification.model_selection);
+
+    if (!isObject(selection.requirements)) {
+      return specification;
+    }
+
+    const rest = Object.fromEntries(
+      Object.entries(selection.requirements).filter(([key]) => key !== "efforts"),
+    );
+
+    return {
+      ...specification,
+      model_selection: {
+        ...selection,
+        requirements: efforts.length === 0 ? rest : { ...rest, efforts: [...efforts] },
+      },
+    };
+  });
+}
+
 /** Returns the document with some of what a prompt step's model needs changed. */
 export function setRequirements(document: JsonObject, id: string, change: JsonObject): JsonObject {
   return updateSpecification(document, id, (specification) => {
@@ -518,15 +548,23 @@ export function setRequirements(document: JsonObject, id: string, change: JsonOb
   });
 }
 
-/** Returns the document with a prompt step always running on one model, as Azathoth names it. */
+/**
+ * Returns the document with a prompt step always running on one model, as
+ * Azathoth names it, at an effort when one is given (Azathoth's ADR 0152).
+ */
 export function setFixedModel(
   document: JsonObject,
   id: string,
   model: { readonly provider: string; readonly model: string },
+  effort: string | null = null,
 ): JsonObject {
   return updateSpecification(document, id, (specification) => ({
     ...specification,
-    model_selection: { provider: model.provider, model: model.model },
+    model_selection: {
+      provider: model.provider,
+      model: model.model,
+      ...(effort === null ? {} : { effort }),
+    },
   }));
 }
 
@@ -576,6 +614,63 @@ export function setRetry(document: JsonObject, id: string, change: JsonObject): 
     ...step,
     retry_policy: { ...asObject(step.retry_policy), ...change },
   }));
+}
+
+// Replay.
+
+/** Whose recorded answers a step replays: its model's, asked the same, or its own. */
+export type ReplayScope = "model" | "step";
+
+/**
+ * How a step that asks a model replays its recorded answers (Azathoth's ADR
+ * 0153): how many it keeps, `slots`, and whose.
+ */
+export interface ReplaySettings {
+  readonly slots: number;
+  readonly scope: ReplayScope;
+}
+
+/** The most answers a step keeps. */
+export const MOST_SLOTS = 999;
+
+/** How a step starts replaying: 9 slots, so it asks fresh at least one time in 10. */
+export const NEW_REPLAY: ReplaySettings = { slots: 9, scope: "model" };
+
+/** Returns how a step replays, or `null` when it doesn't. */
+export function replayOf(step: JsonObject): ReplaySettings | null {
+  if (!isObject(step.replay)) {
+    return null;
+  }
+
+  const { slots, scope } = step.replay;
+
+  return {
+    slots: typeof slots === "number" ? slots : 0,
+    scope: scope === "step" ? "step" : "model",
+  };
+}
+
+/**
+ * Returns the document with how a step replays changed; `null` stops it
+ * replaying, and leaves no `replay`. A tool step never replays: a tool may
+ * send, write or delete.
+ */
+export function setReplay(
+  document: JsonObject,
+  id: string,
+  replay: ReplaySettings | null,
+): JsonObject {
+  return updateStep(document, id, (step) => {
+    if (isObject(asObject(step.specification).requirement)) {
+      return step;
+    }
+
+    const rest = Object.fromEntries(Object.entries(step).filter(([key]) => key !== "replay"));
+
+    return replay === null
+      ? rest
+      : { ...rest, replay: { slots: replay.slots, scope: replay.scope } };
+  });
 }
 
 /** Returns the document with what a step does when it fails for the last time changed. */

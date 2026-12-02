@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.7.0b1
+
+The first pre-release of the editor for Azathoth 1.7, which reaches many
+more model providers, asks a model for an effort, and replays a step's
+recorded answers.
+
+- The editor needs Azathoth 1.7, and builds on its first pre-release,
+  1.7.0b1: `make install` and CI name it, so pip takes Azathoth's
+  pre-releases and no other package's.
+- `GET {instance}/providers` lists every provider Azathoth knows, whether
+  the instance reaches it, the names of the variables that turn it on and
+  its guide; never what a variable holds. `GET /api/editor` names the
+  providers the editor's instance reaches, all of them now rather than
+  only OpenRouter and Bedrock
+  ([ADR 0021](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0021-providers-efforts-and-replay-in-the-editor.md)).
+- A model's efforts are named on the Models page and on its own page.
+  "Always use" offers each model at each effort it takes, as "Acme Large,
+  low effort", and choosing one sets the step's `effort`; the model alone
+  sets none. A step asking for an effort its model doesn't take says it
+  can't run on it. A run's step names the effort its model was asked for,
+  and a workflow that always uses a model at an effort names that
+  variant, `<provider>/<model>@<effort>`
+  ([ADR 0021](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0021-providers-efforts-and-replay-in-the-editor.md)).
+- A step chosen by its needs may ask for efforts, as "Minimal", "Low",
+  "Medium" and "High" under its needs. It then runs on a matching model at
+  each effort asked that the model takes, and never on one that takes
+  none: the step lists those variants, "Acme Large, low effort", and "Or
+  always use one of them" offers only them. Unchecking every effort
+  removes `efforts` from the step
+  ([ADR 0021](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0021-providers-efforts-and-replay-in-the-editor.md)).
+- A step that asks a model may replay its recorded answers (Azathoth's ADR
+  0153): its Replay section keeps from 0 to 999 answers, its model's or
+  its own, and says how often it replays. Turning it off removes `replay`,
+  and a tool step never offers it. A run may replay as its steps say, give
+  every step the latest answer found, or ask every model;
+  `POST {instance}/live/runs` takes `replay`. A replayed step names the
+  run and step its answer came from, linked, and costs nothing. A
+  workflow's Replays tab, from `GET {instance}/workflows/{id}/replays`,
+  says for each step how many answers were asked and replayed, what they
+  spent and saved, and how often its model agreed with itself
+  ([ADR 0021](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0021-providers-efforts-and-replay-in-the-editor.md)).
+- A Setup page in the rail says how an instance is set up to run models,
+  each remote's read from it. It names every provider Azathoth knows,
+  whether it is on, the variables it reads, never what they hold, and its
+  guide. It lists the models served from your own hardware, `local/...`
+  and `ollama/...`, with their efforts, prices and whether the portfolio
+  holds them, or says how to turn them on. It says what replay did in
+  each workflow whose steps asked a model, from `GET {instance}/replays`,
+  linking to its Replays tab
+  ([ADR 0021](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0021-providers-efforts-and-replay-in-the-editor.md)).
+- The release workflow installs the wheel it checks with Azathoth's
+  pre-release named, as `make install` and CI do, while the editor builds
+  on one. RELEASING.md says how to release a pre-release.
+- A step is named by what it does: its name, then its description, its
+  message or its tool, with a long name shortened in the middle. A step
+  that runs a workflow names it, linked to its page.
+- The step inspector is wider, and a constant shows its whole value.
+- A step that runs a workflow opens in place on the graph, showing that
+  workflow's steps, and theirs, three deep, never one inside itself
+  ([ADR 0020](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0020-seeing-inside-a-step.md)).
+
 ## 1.6.2
 
 Finding the way among many workflows, for Azathoth 1.6. An instance that

@@ -27,6 +27,9 @@ import {
   isSpendReport,
   isInterruptedRun,
   isJudgeSummary,
+  isProviderStatus,
+  isReplayReport,
+  isWorkflowReplays,
   isRunChildSummary,
   isRunFeedback,
   importOf,
@@ -90,6 +93,10 @@ import {
   type CaseComparison,
   type FeedbackDisposition,
   type InterruptedRun,
+  type ProviderStatus,
+  type ReplayMode,
+  type ReplayReport,
+  type WorkflowReplays,
   type JudgeSummary,
   type RunChildSummary,
   type RunFeedback,
@@ -663,21 +670,31 @@ async function liveRunOf(path: string, body: string | undefined, options: Reques
   return answer;
 }
 
-/** What a run is started with: its workflow, what it is given, and that input's label. */
+/**
+ * What a run is started with: its workflow, what it is given, that input's
+ * label, and how it replays its models' recorded answers, as its steps say
+ * unless told otherwise (Azathoth's ADR 0153).
+ */
 export interface RunStart {
   readonly workflowId: string;
   readonly given: RunGiven;
   readonly sensitivity?: Sensitivity | null;
+  readonly replay?: ReplayMode;
 }
 
-/** Starts a live run of a workflow: `POST /api/live/runs`. Returns it, running. */
+/**
+ * Starts a live run of a workflow: `POST /api/live/runs`. Returns it,
+ * running. A run that replays as its steps say sends no `replay`.
+ */
 export function startRun(
-  { workflowId, given, sensitivity = null }: RunStart,
+  { workflowId, given, sensitivity = null, replay = "slots" }: RunStart,
   options: RequestOptions = {},
 ): Promise<LiveRun> {
+  const body = startBody(workflowId, given, sensitivity);
+
   return liveRunOf(
     at(options, "/live/runs"),
-    JSON.stringify(startBody(workflowId, given, sensitivity)),
+    JSON.stringify(replay === "slots" ? body : { ...body, replay }),
     options,
   );
 }
@@ -1255,6 +1272,34 @@ export function fetchInterruptedRuns(
     isInterruptedRun,
     options,
   );
+}
+
+/**
+ * Returns how a workflow's steps that ask a model were answered, asked or
+ * replayed, across its configured and production runs:
+ * `GET {base}/workflows/{id}/replays` (Azathoth's ADR 0153).
+ */
+export function fetchReplays(
+  workflowId: string,
+  options: RequestOptions = {},
+): Promise<ReplayReport> {
+  return oneOf(workflowPath(workflowId, "/replays"), isReplayReport, options);
+}
+
+/**
+ * Returns what replay did in each workflow of the instance that has runs:
+ * `GET {base}/replays` (Azathoth's ADR 0153).
+ */
+export function fetchInstanceReplays(options: RequestOptions = {}): Promise<WorkflowReplays[]> {
+  return fetchItems(at(options, "/replays"), isWorkflowReplays, options);
+}
+
+/**
+ * Returns every provider Azathoth knows, and whether the instance reaches
+ * it: `GET {base}/providers` (Azathoth's ADR 0154).
+ */
+export function fetchProviders(options: RequestOptions = {}): Promise<ProviderStatus[]> {
+  return fetchItems(at(options, "/providers"), isProviderStatus, options);
 }
 
 /** An interrupted run to resume, and the workflow it is a run of (ADR 0012). */

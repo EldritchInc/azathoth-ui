@@ -146,7 +146,7 @@ def main(
             port = listener.getsockname()[1]
             token = new_token()
             url = f"http://{HOST}:{port}/?{TOKEN_PARAMETER}={token}"
-            app = build_app(instance, token=token, port=port, providers=provider_names(providers))
+            app = build_app(instance, token=token, port=port, providers=provider_names(instance))
 
             print(f"Azathoth UI is running at\n\n  {url}\n\nPress Ctrl+C to stop.", file=out)
             out.flush()

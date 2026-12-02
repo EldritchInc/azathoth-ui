@@ -14,6 +14,7 @@ import { ExperimentList } from "./ExperimentList";
 import { DetailPage } from "./DetailPage";
 import { InstanceLink } from "./InstanceLink";
 import { ProductionTab } from "./ProductionTab";
+import { ReplaysTab } from "./ReplaysTab";
 import { InterruptedRuns } from "./InterruptedRuns";
 import { RunHistory } from "./RunHistory";
 import { WorkflowSpend } from "./SpendTabs";
@@ -26,7 +27,8 @@ import { WorkflowTabs, type WorkflowTab } from "./WorkflowTabs";
 /**
  * `/workflows/:id`: one workflow's page, with a way to edit it, or go on
  * editing it, and its tabs (ADR 0010): its revisions here, its runs at
- * `/runs`, interrupted ones first (ADR 0012), its production at
+ * `/runs`, interrupted ones first (ADR 0012), what replay did at
+ * `/replays` (Azathoth's ADR 0153), its production at
  * `/production`, its experiments at `/experiments` (ADR 0013), and its
  * spend at `/spend` (ADR 0014). Beside
  * Run, Optimize opens `/optimize`.
@@ -48,15 +50,17 @@ export function WorkflowPage({ tab = "revisions" }: { readonly tab?: WorkflowTab
                 <RunHistory workflowId={id} />
               </>
             )
-          : tab === "production"
-            ? (detail) => (
-                <ProductionTab workflowId={id} name={detail.name} latest={detail.latest_number} />
-              )
-            : tab === "experiments"
-              ? () => <ExperimentList workflowId={id} />
-              : tab === "spend"
-                ? () => <WorkflowSpend workflowId={id} />
-                : undefined
+          : tab === "replays"
+            ? (detail) => <ReplaysTab workflowId={id} document={detail.document} />
+            : tab === "production"
+              ? (detail) => (
+                  <ProductionTab workflowId={id} name={detail.name} latest={detail.latest_number} />
+                )
+              : tab === "experiments"
+                ? () => <ExperimentList workflowId={id} />
+                : tab === "spend"
+                  ? () => <WorkflowSpend workflowId={id} />
+                  : undefined
       }
       actions={
         <>

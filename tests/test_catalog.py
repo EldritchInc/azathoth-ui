@@ -685,16 +685,54 @@ def test_a_provider_that_cannot_be_asked_while_matching_is_reported(
     assert status == 502
 
 
-def test_the_providers_are_named_and_never_their_keys() -> None:
-    assert provider_names(api.ProviderSettings()) == ()
-    assert provider_names(api.ProviderSettings.from_environment({"OPENROUTER_API_KEY": "k"})) == (
+REACHING = {
+    "OPENROUTER_API_KEY": "sk-or-never-shown",
+    "AI_GATEWAY_API_KEY": "gw-never-shown",
+    "AZATHOTH_OLLAMA": "1",
+    "OLLAMA_HOST": "http://ollama.example.internal:11434",
+}
+"""An environment that turns on three providers, holding what must never be shown."""
+
+
+def test_the_providers_an_instance_reaches_are_named_in_azathoths_order(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "providers.db"
+    api.initialize(database)
+
+    with api.open(database) as plain:
+        assert provider_names(plain) == ()
+
+    with api.open(database, providers=api.ProviderSettings.from_environment(REACHING)) as on:
+        assert provider_names(on) == ("openrouter", "ai-gateway", "ollama")
+
+
+def test_every_provider_is_listed_with_what_turns_it_on_and_never_what_that_holds(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "providers.db"
+    api.initialize(database)
+
+    with api.open(database, providers=api.ProviderSettings.from_environment(REACHING)) as on:
+        client = client_of(on, tmp_path, Models(), Portfolio())
+        response = client.get("/api/providers")
+
+    items = response.json()["items"]
+
+    assert response.status_code == 200
+    assert [item["name"] for item in items if item["enabled"]] == [
         "openrouter",
-    )
-    assert provider_names(
-        api.ProviderSettings(bedrock_environment=(("AZATHOTH_BEDROCK", "1"),))
-    ) == ("bedrock",)
-    assert provider_names(
-        api.ProviderSettings.from_environment({"OPENROUTER_API_KEY": "k"}).model_copy(
-            update={"bedrock_environment": (("AZATHOTH_BEDROCK", "1"),)}
-        )
-    ) == ("openrouter", "bedrock")
+        "ai-gateway",
+        "ollama",
+    ]
+    assert items[0] == {
+        "name": "openrouter",
+        "enabled": True,
+        "variables": ["OPENROUTER_API_KEY"],
+        "guide": "https://github.com/EldritchInc/azathoth/blob/main/docs/openrouter.md",
+    }
+    assert len(items) == 11
+
+    for value in REACHING.values():
+        if value != "1":
+            assert value not in response.text, value

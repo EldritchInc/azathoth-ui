@@ -34,6 +34,10 @@ import {
   setOutputFormat,
   setOutputPath,
   setPromptText,
+  setFixedModel,
+  setEfforts,
+  setReplay,
+  replayOf,
   setRequirements,
   setResult,
   setRetry,
@@ -327,6 +331,36 @@ describe("what a step is", () => {
     expect(setRequirements(DOCUMENT, PICK, { require_known_pricing: true })).toEqual(DOCUMENT);
   });
 
+  it("asks a prompt's model for efforts, and for none when none is left", () => {
+    const asked = setEfforts(DOCUMENT, SUMMARIZE, ["low", "high"]);
+
+    expect(step(asked, SUMMARIZE).specification).toMatchObject({
+      model_selection: { requirements: { required_capabilities: [], efforts: ["low", "high"] } },
+    });
+    expect(
+      asObject(
+        asObject(
+          asObject(step(setEfforts(asked, SUMMARIZE, []), SUMMARIZE).specification).model_selection,
+        ).requirements,
+      ),
+    ).not.toHaveProperty("efforts");
+    expect(setEfforts(DOCUMENT, PICK, ["low"])).toEqual(DOCUMENT);
+  });
+
+  it("lets a step that asks a model replay its answers, and stop", () => {
+    const replaying = setReplay(DOCUMENT, SUMMARIZE, { slots: 4, scope: "step" });
+
+    expect(step(replaying, SUMMARIZE).replay).toEqual({ slots: 4, scope: "step" });
+    expect(replayOf(step(replaying, SUMMARIZE))).toEqual({ slots: 4, scope: "step" });
+    expect(replayOf(step(DOCUMENT, SUMMARIZE))).toBeNull();
+
+    const stopped = setReplay(replaying, SUMMARIZE, null);
+
+    expect(step(stopped, SUMMARIZE)).not.toHaveProperty("replay");
+    expect(stopped).toEqual(DOCUMENT);
+    expect(setReplay(DOCUMENT, PICK, { slots: 4, scope: "model" })).toEqual(DOCUMENT);
+  });
+
   it("leaves a model chosen by name to its name", () => {
     const fixed = {
       ...DOCUMENT,
@@ -342,6 +376,19 @@ describe("what a step is", () => {
     };
 
     expect(setRequirements(fixed, SUMMARIZE, { require_known_pricing: true })).toEqual(fixed);
+  });
+
+  it("fixes a prompt on a model, at an effort only when one is given", () => {
+    const model = { provider: "openrouter", model: "acme/large" };
+    const low = setFixedModel(DOCUMENT, SUMMARIZE, model, "low");
+
+    expect(step(low, SUMMARIZE).specification).toMatchObject({
+      model_selection: { provider: "openrouter", model: "acme/large", effort: "low" },
+    });
+    expect(
+      (step(setFixedModel(low, SUMMARIZE, model), SUMMARIZE).specification as JsonObject)
+        .model_selection,
+    ).toEqual(model);
   });
 
   it("changes the tool a tool step runs, and no prompt's", () => {

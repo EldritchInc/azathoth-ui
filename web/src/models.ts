@@ -137,6 +137,29 @@ export function narrows(filter: ModelFilter): boolean {
   return searchOf({ ...filter, sort: "name" }).toString() !== "";
 }
 
+/** The efforts Azathoth asks a model for, least first (Azathoth's ADR 0152). */
+export const EFFORTS: readonly string[] = ["minimal", "low", "medium", "high"];
+
+/** Returns the identifier of a model at an effort, `<provider>/<model>@<effort>`, or the model's own. */
+export function variantOf(identifier: string, effort: string | null): string {
+  return effort === null ? identifier : `${identifier}@${effort}`;
+}
+
+/** Returns how the editor names a model at an effort: "Acme Large, low effort". */
+export function variantName(model: ModelSummary, effort: string | null): string {
+  return effort === null ? nameOf(model) : `${nameOf(model)}, ${effort} effort`;
+}
+
+/** Returns a model's own identifier and each of its variants', with the effort each asks for. */
+export function variantsOf(
+  model: ModelSummary,
+): readonly { readonly identifier: string; readonly effort: string | null }[] {
+  return [
+    { identifier: model.identifier, effort: null },
+    ...model.efforts.map((effort) => ({ identifier: variantOf(model.identifier, effort), effort })),
+  ];
+}
+
 /** Returns what the editor calls a model: its name, or its provider's name for it. */
 export function nameOf(model: ModelSummary): string {
   return model.display_name ?? model.model;

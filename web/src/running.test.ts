@@ -396,6 +396,8 @@ describe("measured", () => {
     total_tokens: 1280,
     latency_ms: 1840,
     estimated_cost_usd: 0.25,
+    effort: null,
+    replayed_from: null,
   };
 
   it("says what a strategy measured, leaving out what it did not", () => {
@@ -433,8 +435,34 @@ describe("measured", () => {
         total_tokens: null,
         latency_ms: null,
         estimated_cost_usd: null,
+        effort: null,
+        replayed_from: null,
       }),
     ).toEqual([]);
+  });
+
+  it("says a replayed answer cost nothing, having asked no model", () => {
+    expect(
+      measured({
+        ...metrics,
+        prompt_tokens: null,
+        completion_tokens: null,
+        total_tokens: null,
+        latency_ms: null,
+        estimated_cost_usd: 0,
+        replayed_from: { run_id: "r", step_id: "s" },
+      }),
+    ).toEqual([
+      ["Model", "openrouter/acme/large"],
+      ["Cost", "$0, replayed"],
+    ]);
+  });
+
+  it("says the effort a model was asked for, after the model", () => {
+    expect(measured({ ...metrics, effort: "low" }).slice(0, 2)).toEqual([
+      ["Model", "openrouter/acme/large"],
+      ["Effort", "low"],
+    ]);
   });
 
   it("prices to the cent, or to four places below one", () => {

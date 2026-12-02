@@ -4,7 +4,7 @@ A local editor for [Azathoth](https://github.com/EldritchInc/azathoth)
 workflows, served on your own computer and opened in your browser.
 
 The editor keeps an Azathoth instance of its own, and drives it only through
-Azathoth's public service API, `azathoth.api`, and needs Azathoth 1.6.
+Azathoth's public service API, `azathoth.api`, and needs Azathoth 1.7.
 
 ## Installing it
 
@@ -16,7 +16,7 @@ shows for Azathoth, with Python 3.11 or newer:
 python -m pip install azathoth-ui
 ```
 
-pip brings Azathoth 1.6 with it, from PyPI. It brings Azathoth's support for
+pip brings Azathoth 1.7 with it, from PyPI. It brings Azathoth's support for
 tools that MCP servers serve too, so the editor makes and calls them with
 nothing more to install.
 
@@ -46,9 +46,11 @@ that address can use the editor. Press Ctrl+C to stop it.
 - `--no-browser` prints the address without opening it.
 
 Providers are configured as they are for Azathoth's own command line, through
-the environment: set `OPENROUTER_API_KEY`, or `AZATHOTH_BEDROCK=1` with your
-AWS credentials, before launching it. The Models page then lists what they
-serve, and keeps the editor's local portfolio, the models its workflows may
+the environment: set `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`, `AZATHOTH_OLLAMA=1` or any other provider's variables
+before launching it. The Setup page, in the rail, names every provider,
+whether it is on and the variables it reads. The Models page then lists what
+they serve, and keeps the editor's local portfolio, the models its workflows may
 use; a shared server keeps its own
 ([ADR 0006](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0006-local-models-and-the-portfolio.md)).
 A workflow's Run button runs it on text, JSON or a file, a PDF, an image or
@@ -163,6 +165,20 @@ the step, read-only, its own steps opening in turn three workflows deep. A
 step's details never run off their panel: a long constant shows in short
 and unfolds to the whole of it
 ([ADR 0020](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0020-seeing-inside-a-step.md)).
+Setup names every provider Azathoth knows, whether it is on, the variables
+it reads, never what they hold, and its guide; it lists the models served
+from your own hardware, `local/...` and `ollama/...`, with their efforts and
+prices, and says what replaying answers saved in each workflow. A model may
+take an effort: "Always use" offers it at each, as "Acme Large, low effort",
+and a step chosen by its needs may ask for efforts and run on each matching
+model at those it takes. A step that asks a model may replay its model's
+recorded answers, keeping from 0 to 999 of them. Run replays as its steps
+say, or gives every step the latest answer found, so editing a workflow's
+last step re-runs only it, or asks every model. A replayed step names the
+run its answer came from, at no cost, and a workflow's Replays tab says how
+each step's answers came, what they spent and saved, and how often its
+model agreed with itself
+([ADR 0021](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0021-providers-efforts-and-replay-in-the-editor.md)).
 [ADR 0001](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0001-local-server-security.md) explains how the server
 keeps other sites and other users out.
 

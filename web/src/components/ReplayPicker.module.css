@@ -1,0 +1,7 @@
+/* Choosing how a run replays its models' recorded answers. */
+
+.hint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}

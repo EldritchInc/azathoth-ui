@@ -8,6 +8,7 @@ are the same but for the models they always use, their ids and what they
 say as they run.
 """
 
+import copy
 import json
 from typing import Any
 
@@ -152,6 +153,24 @@ def test_the_models_a_workflow_always_uses_are_named_once_in_order() -> None:
 
     assert models_of(document) == ["openrouter/acme/large"]
     assert models_of(mapping(SECOND_WORKFLOW_ID)) == []
+
+
+def test_a_step_asking_for_an_effort_uses_that_variant_of_its_model() -> None:
+    document = prompting(PARENT_ID, ("s-1", "s-2"), "acme/large")
+    low = copy.deepcopy(document["steps"][1])
+    low["specification"]["model_selection"]["effort"] = "low"
+    document["steps"].append(low)
+
+    assert models_of(document) == ["openrouter/acme/large", "openrouter/acme/large@low"]
+
+
+def test_variants_may_differ_in_the_effort_they_ask_for() -> None:
+    low = prompting(PARENT_ID, ("s-1", "s-2"), "acme/large")
+    high = prompting(MISSING_ID, ("t-1", "t-2"), "acme/large")
+
+    low["steps"][1]["specification"]["model_selection"]["effort"] = "low"
+
+    assert variant_key(low) == variant_key(high)
 
 
 def test_an_id_is_found_anywhere_in_a_step_once_in_the_order_it_is_met() -> None:

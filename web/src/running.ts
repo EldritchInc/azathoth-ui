@@ -352,6 +352,9 @@ export function measured(metrics: StepMetrics): (readonly [string, string])[] {
   if (model !== null) {
     facts.push(["Model", provider === null ? model : `${provider}/${model}`]);
   }
+  if (metrics.effort !== null) {
+    facts.push(["Effort", metrics.effort]);
+  }
   if (metrics.total_tokens !== null || metrics.prompt_tokens !== null) {
     const parts = [
       metrics.prompt_tokens === null ? null : `${metrics.prompt_tokens.toLocaleString("en")} in`,
@@ -375,7 +378,12 @@ export function measured(metrics: StepMetrics): (readonly [string, string])[] {
     metrics.estimated_cost_usd !== null &&
     (metrics.estimated_cost_usd > 0 || metrics.model !== null)
   ) {
-    facts.push(["Cost", cost(metrics.estimated_cost_usd)]);
+    facts.push([
+      "Cost",
+      metrics.replayed_from === null
+        ? cost(metrics.estimated_cost_usd)
+        : `${cost(metrics.estimated_cost_usd)}, replayed`,
+    ]);
   }
   return facts;
 }

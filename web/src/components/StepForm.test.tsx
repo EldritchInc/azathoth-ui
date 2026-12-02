@@ -14,7 +14,7 @@ import {
 } from "../editing";
 import type { Problem } from "../problems";
 import { uuid, VALID_DOCUMENT } from "../test/documents";
-import { answering, LARGE_MODEL, SERVER, serving, urlOf } from "../test/instances";
+import { answering, LARGE_MODEL, LISTED_AT, SERVER, serving, urlOf } from "../test/instances";
 import { renderAt } from "../test/render";
 import { problemsByStep, type Composing } from "./composing";
 import { StepForm } from "./StepForm";
@@ -73,8 +73,8 @@ function open(
   return { document: () => latest, step, groups };
 }
 
-/** Returns the document with the prompt step always running on one model. */
-function fixedTo(provider: string, model: string): JsonObject {
+/** Returns the document with the prompt step always running on one model, at an effort if given. */
+function fixedTo(provider: string, model: string, effort?: string): JsonObject {
   return {
     ...VALID_DOCUMENT,
     steps: stepsOf(VALID_DOCUMENT).map((each) =>
@@ -83,13 +83,29 @@ function fixedTo(provider: string, model: string): JsonObject {
             ...each,
             specification: {
               ...asObject(each.specification),
-              model_selection: { provider, model },
+              model_selection: { provider, model, ...(effort === undefined ? {} : { effort }) },
             },
           }
         : each,
     ),
   };
 }
+
+/** The large model, taking a low and a high effort. */
+const THINKING = { ...LARGE_MODEL, efforts: ["low", "high"] };
+
+/** A server whose providers serve the large model at its efforts, and matches it as `matching` does. */
+const thinking: typeof fetch = (input, init) => {
+  const path = urlOf(input).pathname;
+
+  if (path === "/api/models") {
+    return answering(200, { items: [THINKING], listed_at: LISTED_AT })(input, init);
+  }
+  if (path === "/api/models/matching") {
+    return answering(200, { items: [THINKING] })(input, init);
+  }
+  return serving(SERVER)(input, init);
+};
 
 function textbox(name: string): HTMLInputElement {
   return screen.getByRole<HTMLInputElement>("textbox", { name });
@@ -317,6 +333,137 @@ describe("StepForm for a prompt step", () => {
     expect(screen.getByRole("checkbox", { name: "Vision" })).not.toBeChecked();
   });
 
+  it("offers each effort a model takes, and always uses the model at the one chosen", async () => {
+    const { step } = open(SUMMARIZE, fixedTo("openrouter", "acme/large"), [], thinking);
+    const always = choice("Always use");
+
+    expect(await screen.findByRole("option", { name: "Acme Large, low effort" })).toBeVisible();
+    expect([...always.options].map((option) => option.textContent)).toEqual([
+      "Acme Large",
+      "Acme Large, low effort",
+      "Acme Large, high effort",
+    ]);
+
+    type(always, "openrouter/acme/large@high");
+
+    expect(asObject(step().specification).model_selection).toEqual({
+      provider: "openrouter",
+      model: "acme/large",
+      effort: "high",
+    });
+    expect(screen.getByText("Always acme/large, from openrouter, at high effort.")).toBeVisible();
+    expect(always).toHaveValue("openrouter/acme/large@high");
+
+    type(always, LARGE_MODEL.identifier);
+
+    expect(asObject(step().specification).model_selection).toEqual({
+      provider: "openrouter",
+      model: "acme/large",
+    });
+  });
+
+  it("fixes a step on a model that meets its needs at the effort chosen", async () => {
+    const { step } = open(SUMMARIZE, VALID_DOCUMENT, [], thinking);
+
+    type(
+      await screen.findByRole("combobox", { name: "Or always use one of them" }),
+      "openrouter/acme/large@low",
+    );
+
+    expect(asObject(step().specification).model_selection).toEqual({
+      provider: "openrouter",
+      model: "acme/large",
+      effort: "low",
+    });
+  });
+
+  it("replays its model's recorded answers, keeping as many as asked, and stops", () => {
+    const { step } = open(SUMMARIZE);
+    const replays = screen.getByRole("checkbox", { name: "Replay its model's recorded answers" });
+
+    expect(replays).not.toBeChecked();
+    expect(screen.getByText("It asks its model every time it runs.")).toBeVisible();
+
+    fireEvent.click(replays);
+
+    expect(step().replay).toEqual({ slots: 9, scope: "model" });
+    expect(screen.getByRole("spinbutton", { name: "Answers it keeps" })).toHaveValue(9);
+    expect(
+      screen.getByText(/Once it holds 9, it replays 9 times in 10, and otherwise asks its model/),
+    ).toBeVisible();
+
+    type(screen.getByRole("spinbutton", { name: "Answers it keeps" }), "4");
+    type(choice("Whose answers"), "step");
+
+    expect(step().replay).toEqual({ slots: 4, scope: "step" });
+
+    type(screen.getByRole("spinbutton", { name: "Answers it keeps" }), "1500");
+
+    expect(step().replay).toEqual({ slots: 999, scope: "step" });
+
+    type(screen.getByRole("spinbutton", { name: "Answers it keeps" }), "0");
+
+    expect(screen.getByText(/With 0 it never replays/)).toBeVisible();
+
+    fireEvent.click(replays);
+
+    expect(step()).not.toHaveProperty("replay");
+  });
+
+  it("asks its model for efforts, and for none once none is checked", () => {
+    const { step } = open(SUMMARIZE);
+    const requirements = () =>
+      asObject(asObject(asObject(step().specification).model_selection).requirements);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "High" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Low" }));
+
+    expect(requirements().efforts).toEqual(["low", "high"]);
+    expect(screen.getByRole("group", { name: "Efforts" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "High" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Low" }));
+
+    expect(requirements()).not.toHaveProperty("efforts");
+  });
+
+  it("lists the models that meet its needs at each effort asked, and fixes one", async () => {
+    const { step } = open(SUMMARIZE, VALID_DOCUMENT, [], thinking);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Low" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Medium" }));
+
+    expect(
+      await screen.findByText("1 model in your local portfolio meets these needs:"),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Acme Large, low effort" })).toBeVisible();
+
+    const one = choice("Or always use one of them");
+
+    expect([...one.options].map((option) => option.textContent)).toEqual([
+      "Whichever meets these needs",
+      "Acme Large, low effort",
+    ]);
+
+    type(one, "openrouter/acme/large@low");
+
+    expect(asObject(step().specification).model_selection).toEqual({
+      provider: "openrouter",
+      model: "acme/large",
+      effort: "low",
+    });
+  });
+
+  it("says when the model a step always runs on doesn't take the effort it asks for", async () => {
+    open(SUMMARIZE, fixedTo("openrouter", "acme/large", "medium"), [], thinking);
+
+    expect(
+      await screen.findByText(/It doesn't take medium effort, so the step can't run on it\./),
+    ).toBeVisible();
+    expect(choice("Always use")).toHaveValue("openrouter/acme/large@medium");
+    expect(screen.getByRole("option", { name: "openrouter/acme/large@medium" })).toBeVisible();
+  });
+
   it("says when the one model a step always runs on is not served", async () => {
     open(SUMMARIZE, fixedTo("openrouter", "acme/gone"));
 
@@ -359,6 +506,14 @@ describe("StepForm for a prompt step", () => {
 });
 
 describe("StepForm for a tool step", () => {
+  it("offers no replay: a tool may send, write or delete", () => {
+    open(SELECT);
+
+    expect(
+      screen.queryByRole("checkbox", { name: "Replay its model's recorded answers" }),
+    ).toBeNull();
+  });
+
   it("chooses the tool from the instance's tools, and says when it has none of the name", async () => {
     const { step } = open(SELECT);
 

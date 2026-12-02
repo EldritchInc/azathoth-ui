@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 import type { ModelSummary } from "./api/types";
 import { asObject, setRequirements, stepsOf, type JsonObject } from "./editing";
 import { NO_FILTER } from "./models";
-import { filterFor, meets, needsOf, selectionOf, stepsThatCouldUse, type Needs } from "./selection";
+import {
+  filterFor,
+  meets,
+  needsOf,
+  selectionOf,
+  stepsThatCouldUse,
+  variantsMeeting,
+  type Needs,
+} from "./selection";
 import { uuid, VALID_DOCUMENT } from "./test/documents";
 import { BEDROCK_MODEL, LARGE_MODEL, SMALL_MODEL } from "./test/instances";
 
@@ -45,6 +53,7 @@ describe("needsOf", () => {
       inputPrice: null,
       outputPrice: null,
       knownPricing: false,
+      efforts: [],
     });
     expect(
       needsOf({
@@ -56,6 +65,7 @@ describe("needsOf", () => {
         maximum_input_usd_per_million_tokens: 3,
         maximum_output_usd_per_million_tokens: null,
         require_known_pricing: true,
+        efforts: ["high", "turbo", "low"],
       }),
     ).toEqual({
       capabilities: ["vision"],
@@ -66,6 +76,7 @@ describe("needsOf", () => {
       inputPrice: 3,
       outputPrice: null,
       knownPricing: true,
+      efforts: ["low", "high"],
     });
   });
 });
@@ -79,6 +90,7 @@ describe("selectionOf", () => {
     expect(selectionOf(fixed ?? {})).toEqual({
       kind: "fixed",
       identifier: "openrouter/acme/small:free",
+      effort: null,
     });
     expect(selectionOf(select ?? {})).toBeNull();
     expect(
@@ -123,6 +135,38 @@ describe("meets", () => {
     expect(meets(half, needing({ inputPrice: 100 }))).toBe(false);
     expect(meets(half, needing({ knownPricing: true }))).toBe(false);
     expect(meets(half, ANY)).toBe(true);
+  });
+});
+
+describe("efforts", () => {
+  const thinking: ModelSummary = { ...LARGE_MODEL, efforts: ["low", "high"] };
+  const medium: ModelSummary = { ...SMALL_MODEL, efforts: ["medium"] };
+
+  it("are met by a model that takes any of those asked", () => {
+    expect(meets(thinking, needing({ efforts: ["medium", "high"] }))).toBe(true);
+    expect(meets(thinking, needing({ efforts: ["medium"] }))).toBe(false);
+    expect(meets(LARGE_MODEL, needing({ efforts: ["low"] }))).toBe(false);
+    expect(meets(LARGE_MODEL, ANY)).toBe(true);
+  });
+
+  it("name each model when none is asked for", () => {
+    expect(variantsMeeting([thinking, medium], ANY)).toEqual([
+      { model: thinking, effort: null },
+      { model: medium, effort: null },
+    ]);
+  });
+
+  it("name each model's variants at those asked that it takes, and no model that takes none", () => {
+    expect(
+      variantsMeeting(
+        [thinking, LARGE_MODEL, medium],
+        needing({ efforts: ["low", "medium", "high"] }),
+      ),
+    ).toEqual([
+      { model: thinking, effort: "low" },
+      { model: thinking, effort: "high" },
+      { model: medium, effort: "medium" },
+    ]);
   });
 });
 

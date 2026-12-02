@@ -40,7 +40,10 @@ import {
   fetchCommands,
   fetchService,
   fetchDetail,
+  fetchInstanceReplays,
   fetchInterruptedRuns,
+  fetchProviders,
+  fetchReplays,
   fetchInvocation,
   fetchInvocationAnnotations,
   fetchJudges,
@@ -124,6 +127,9 @@ import type {
   InstanceCommands,
   ServiceDescription,
   InterruptedRun,
+  ProviderStatus,
+  ReplayReport,
+  WorkflowReplays,
   InvocationDetail,
   InvocationSummary,
   JudgeSummary,
@@ -217,6 +223,9 @@ export const queryKeys = {
   runAnnotations: (runId: string) => ["runs", "annotations", runId] as const,
   children: (runId: string) => ["runs", "children", runId] as const,
   interrupted: (workflowId: string) => ["runs", "interrupted", workflowId] as const,
+  replays: (workflowId: string) => ["runs", "replays", workflowId] as const,
+  instanceReplays: ["runs", "replays"] as const,
+  providers: ["models", "providers"] as const,
   invocationAnnotations: (invocationId: string) =>
     ["invocations", "annotations", invocationId] as const,
   benchmarkCases: (benchmarkId: string, revision: number | null) =>
@@ -1036,6 +1045,37 @@ export function useInterruptedRuns(
   return useQuery<InterruptedRun[], ApiFailure>({
     queryKey: scoped(scope, queryKeys.interrupted(workflowId)),
     queryFn: ({ signal }) => fetchInterruptedRuns(workflowId, { signal, base: scope.api }),
+  });
+}
+
+/** Returns how a workflow's steps that ask a model were answered, asked or replayed. */
+export function useReplays(workflowId: string): UseQueryResult<ReplayReport, ApiFailure> {
+  const scope = useScope();
+
+  return useQuery<ReplayReport, ApiFailure>({
+    queryKey: scoped(scope, queryKeys.replays(workflowId)),
+    queryFn: ({ signal }) => fetchReplays(workflowId, { signal, base: scope.api }),
+  });
+}
+
+/** Returns what replay did in each workflow of the instance that has runs. */
+export function useInstanceReplays(): UseQueryResult<WorkflowReplays[], ApiFailure> {
+  const scope = useScope();
+
+  return useQuery<WorkflowReplays[], ApiFailure>({
+    queryKey: scoped(scope, queryKeys.instanceReplays),
+    queryFn: ({ signal }) => fetchInstanceReplays({ signal, base: scope.api }),
+  });
+}
+
+/** Returns every provider Azathoth knows, and whether the instance reaches it. */
+export function useProviders(): UseQueryResult<ProviderStatus[], ApiFailure> {
+  const scope = useScope();
+
+  return useQuery<ProviderStatus[], ApiFailure>({
+    queryKey: scoped(scope, queryKeys.providers),
+    queryFn: ({ signal }) => fetchProviders({ signal, base: scope.api }),
+    staleTime: 60_000,
   });
 }
 

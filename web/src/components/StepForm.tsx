@@ -16,9 +16,13 @@ import {
   removeOutput,
   renameInput,
   renameOutput,
+  MOST_SLOTS,
+  NEW_REPLAY,
   replaceStep,
+  replayOf,
   setCondition,
   setFailurePolicy,
+  setEfforts,
   setFixedModel,
   setInputSource,
   setMessage,
@@ -26,6 +30,7 @@ import {
   setOutputFormat,
   setOutputPath,
   setPromptText,
+  setReplay,
   setRequirements,
   setResult,
   setRetry,
@@ -41,6 +46,8 @@ import {
   type JsonObject,
   type JsonValue,
   type Operator,
+  type ReplayScope,
+  type ReplaySettings,
   type Source,
 } from "../editing";
 import {
@@ -55,9 +62,17 @@ import {
 } from "../forms";
 import type { ModelSummary } from "../api/types";
 import { titleOf } from "../problems";
-import { modelPath, nameOf, searchOf } from "../models";
+import {
+  EFFORTS,
+  modelPath,
+  nameOf,
+  searchOf,
+  variantName,
+  variantOf,
+  variantsOf,
+} from "../models";
 import { useList, useMatching, useModels } from "../queries";
-import { filterFor, meets, needsOf } from "../selection";
+import { filterFor, meets, needsOf, variantsMeeting, type Variant } from "../selection";
 import { useDebounced } from "../useDebounced";
 import { InstanceLink } from "./InstanceLink";
 import styles from "./StepForm.module.css";
@@ -557,12 +572,38 @@ const MATCHING_DELAY_MS = 250;
  * stand, as Azathoth matches them, and how many more the providers serve,
  * with a link to the catalog filtered as near to its needs as it can be.
  */
+/** What fixing a step on a model does: always run it on that model, at an effort or at none. */
+type Fix = (model: ModelSummary, effort: string | null) => void;
+
+/** Returns each model, and, after it, each of its efforts as a variant of its own. */
+function everyVariant(models: readonly ModelSummary[]): Variant[] {
+  return models.flatMap((model) => variantsOf(model).map(({ effort }) => ({ model, effort })));
+}
+
+/** Each variant given as an option. */
+function ModelOptions({ variants }: { readonly variants: readonly Variant[] }) {
+  return variants.map(({ model, effort }) => {
+    const identifier = variantOf(model.identifier, effort);
+
+    return (
+      <option key={identifier} value={identifier}>
+        {variantName(model, effort)}
+      </option>
+    );
+  });
+}
+
+/** Returns the variant an option of `ModelOptions` stands for, or `undefined`. */
+function chosen(variants: readonly Variant[], value: string): Variant | undefined {
+  return variants.find(({ model, effort }) => variantOf(model.identifier, effort) === value);
+}
+
 function Matches({
   requirements,
   onFix,
 }: {
   readonly requirements: JsonObject;
-  readonly onFix: (model: ModelSummary) => void;
+  readonly onFix: Fix;
 }) {
   const asked = useDebounced(requirements, MATCHING_DELAY_MS);
   const matched = useMatching(asked);
@@ -580,7 +621,8 @@ function Matches({
   }
 
   const needs = needsOf(requirements);
-  const local = matched.data;
+  const local = variantsMeeting(matched.data, needs);
+  const choices = needs.efforts.length === 0 ? everyVariant(matched.data) : local;
   const elsewhere = (models.data?.items ?? []).filter(
     (model) => !model.authorized && meets(model, needs),
   ).length;
@@ -599,9 +641,11 @@ function Matches({
       </p>
       {local.length > 0 && (
         <ul className={styles.matchList}>
-          {local.slice(0, NAMED_MATCHES).map((model) => (
-            <li key={model.identifier}>
-              <InstanceLink to={modelPath(model.identifier)}>{nameOf(model)}</InstanceLink>
+          {local.slice(0, NAMED_MATCHES).map(({ model, effort }) => (
+            <li key={variantOf(model.identifier, effort)}>
+              <InstanceLink to={modelPath(model.identifier)}>
+                {variantName(model, effort)}
+              </InstanceLink>
             </li>
           ))}
           {more > 0 && <li className={styles.quiet}>and {more} more</li>}
@@ -615,19 +659,15 @@ function Matches({
               className={styles.select}
               value=""
               onChange={(event) => {
-                const model = local.find((each) => each.identifier === event.target.value);
+                const picked = chosen(choices, event.target.value);
 
-                if (model !== undefined) {
-                  onFix(model);
+                if (picked !== undefined) {
+                  onFix(picked.model, picked.effort);
                 }
               }}
             >
               <option value="">Whichever meets these needs</option>
-              {local.map((model) => (
-                <option key={model.identifier} value={model.identifier}>
-                  {nameOf(model)}
-                </option>
-              ))}
+              <ModelOptions variants={choices} />
             </select>
           )}
         </Field>
@@ -648,19 +688,23 @@ function Matches({
 }
 
 /**
- * Which model a step always runs on, chosen from the local portfolio: the
- * one it runs on now first, whether or not the portfolio holds it.
+ * Which model a step always runs on, chosen from the local portfolio, each
+ * model at each effort it takes too: the one it runs on now first, whether
+ * or not the portfolio holds it.
  */
 function FixedChoice({
   identifier,
+  effort,
   onFix,
 }: {
   readonly identifier: string | null;
-  readonly onFix: (model: ModelSummary) => void;
+  readonly effort: string | null;
+  readonly onFix: Fix;
 }) {
   const models = useModels();
-  const held = (models.data?.items ?? []).filter((model) => model.authorized);
-  const listed = identifier === null || held.some((model) => model.identifier === identifier);
+  const held = everyVariant((models.data?.items ?? []).filter((model) => model.authorized));
+  const current = identifier === null ? null : variantOf(identifier, effort);
+  const listed = current === null || chosen(held, current) !== undefined;
 
   return (
     <Field label="Always use">
@@ -668,30 +712,35 @@ function FixedChoice({
         <select
           id={field}
           className={styles.select}
-          value={identifier ?? ""}
+          value={current ?? ""}
           onChange={(event) => {
-            const model = held.find((each) => each.identifier === event.target.value);
+            const picked = chosen(held, event.target.value);
 
-            if (model !== undefined) {
-              onFix(model);
+            if (picked !== undefined) {
+              onFix(picked.model, picked.effort);
             }
           }}
         >
-          {identifier === null && <option value="">No model yet</option>}
-          {identifier !== null && !listed && <option value={identifier}>{identifier}</option>}
-          {held.map((model) => (
-            <option key={model.identifier} value={model.identifier}>
-              {nameOf(model)}
-            </option>
-          ))}
+          {current === null && <option value="">No model yet</option>}
+          {current !== null && !listed && <option value={current}>{current}</option>}
+          <ModelOptions variants={held} />
         </select>
       )}
     </Field>
   );
 }
 
-/** Whether the providers serve the model a step always runs on, and the local portfolio holds it. */
-function Fixed({ identifier }: { readonly identifier: string }) {
+/**
+ * Whether the providers serve the model a step always runs on, the local
+ * portfolio holds it, and it takes the effort the step asks for.
+ */
+function Fixed({
+  identifier,
+  effort,
+}: {
+  readonly identifier: string;
+  readonly effort: string | null;
+}) {
   const models = useModels();
 
   if (models.data === undefined) {
@@ -710,6 +759,9 @@ function Fixed({ identifier }: { readonly identifier: string }) {
       {model.authorized
         ? " is served now, and in your local portfolio."
         : " is served now. It isn't in your local portfolio, which a step that always runs on one model doesn't choose from."}
+      {effort !== null &&
+        !model.efforts.includes(effort) &&
+        ` It doesn't take ${effort} effort, so the step can't run on it.`}
     </p>
   );
 }
@@ -717,13 +769,14 @@ function Fixed({ identifier }: { readonly identifier: string }) {
 function Model({ editing }: { readonly editing: Editing }) {
   const { id, step, change } = editing;
   const selection = asObject(asObject(step.specification).model_selection);
-  const fix = (model: ModelSummary): void => {
-    change((current) => setFixedModel(current, id, model));
+  const fix: Fix = (model, effort) => {
+    change((current) => setFixedModel(current, id, model, effort));
   };
 
   if (!isObject(selection.requirements)) {
     const provider = asText(selection.provider);
     const model = asText(selection.model);
+    const effort = asText(selection.effort);
     const identifier = provider !== null && model !== null ? `${provider}/${model}` : null;
 
     return (
@@ -731,10 +784,12 @@ function Model({ editing }: { readonly editing: Editing }) {
         <p className={styles.quiet}>
           {model === null
             ? "It names no model, nor what one needs."
-            : `Always ${model}${provider === null ? "" : `, from ${provider}`}.`}
+            : `Always ${model}${provider === null ? "" : `, from ${provider}`}${
+                effort === null ? "" : `, at ${effort} effort`
+              }.`}
         </p>
-        {identifier !== null && <Fixed identifier={identifier} />}
-        <FixedChoice identifier={identifier} onFix={fix} />
+        {identifier !== null && <Fixed identifier={identifier} effort={effort} />}
+        <FixedChoice identifier={identifier} effort={effort} onFix={fix} />
         <button
           type="button"
           className={styles.makeResult}
@@ -750,6 +805,7 @@ function Model({ editing }: { readonly editing: Editing }) {
 
   const requirements = selection.requirements;
   const capabilities = asList(requirements.required_capabilities);
+  const needs = needsOf(requirements);
   const need = (field: string, value: JsonValue): void => {
     change((current) => setRequirements(current, id, { [field]: value }), `${id}.${field}`);
   };
@@ -778,6 +834,31 @@ function Model({ editing }: { readonly editing: Editing }) {
               }}
             />
             {label}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className={styles.checks}>
+        <legend className={styles.checksLegend}>Efforts</legend>
+        {EFFORTS.map((effort) => (
+          <label key={effort} className={styles.check}>
+            <input
+              type="checkbox"
+              checked={needs.efforts.includes(effort)}
+              onChange={(event) => {
+                const { checked } = event.target;
+
+                change((current) =>
+                  setEfforts(
+                    current,
+                    id,
+                    EFFORTS.filter((each) =>
+                      each === effort ? checked : needs.efforts.includes(each),
+                    ),
+                  ),
+                );
+              }}
+            />
+            {effort.charAt(0).toUpperCase() + effort.slice(1)}
           </label>
         ))}
       </fieldset>
@@ -1347,6 +1428,98 @@ function Conditions({
 
 // What it does when it fails.
 
+/** What each scope a step replays in means, as the editor offers them. */
+const SCOPES: readonly (readonly [ReplayScope, string])[] = [
+  ["model", "Its model's, from any step asking the same"],
+  ["step", "This step's own"],
+];
+
+/** Returns how often a step replays as its slots stand. */
+function chanceOf(slots: number): string {
+  return slots === 0
+    ? "With 0 it never replays, but its answers are kept for when it does."
+    : `Once it holds ${String(slots)}, it replays ${String(slots)} times in ${String(slots + 1)}, and otherwise asks its model, so it notices when its model changes.`;
+}
+
+/**
+ * Whether a step that asks a model replays its recorded answers instead of
+ * asking, how many it keeps, and whose (Azathoth's ADR 0153). Turning it
+ * off leaves no `replay`, so the step serializes as before.
+ */
+function Replaying({ editing }: { readonly editing: Editing }) {
+  const { id, step, change } = editing;
+  const replay = replayOf(step);
+  const set = (next: ReplaySettings | null, group?: string): void => {
+    change((current) => setReplay(current, id, next), group);
+  };
+
+  return (
+    <Section title="Replay">
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={replay !== null}
+          onChange={(event) => {
+            set(event.target.checked ? NEW_REPLAY : null);
+          }}
+        />
+        Replay its model&apos;s recorded answers
+      </label>
+      {replay === null ? (
+        <span className={styles.hint}>It asks its model every time it runs.</span>
+      ) : (
+        <>
+          <div className={styles.pair}>
+            <Field label="Answers it keeps" hint={`From 0 to ${String(MOST_SLOTS)}.`}>
+              {(field) => (
+                <NumberInput
+                  id={field}
+                  min={0}
+                  max={MOST_SLOTS}
+                  step={1}
+                  value={replay.slots}
+                  onNumber={(value) => {
+                    set(
+                      {
+                        ...replay,
+                        slots: Math.min(MOST_SLOTS, Math.max(0, Math.round(value ?? 0))),
+                      },
+                      `${id}.replay.slots`,
+                    );
+                  }}
+                />
+              )}
+            </Field>
+            <Field label="Whose answers">
+              {(field) => (
+                <select
+                  id={field}
+                  className={styles.select}
+                  value={replay.scope}
+                  onChange={(event) => {
+                    const scope = SCOPES.find(([each]) => each === event.target.value)?.[0];
+
+                    if (scope !== undefined) {
+                      set({ ...replay, scope });
+                    }
+                  }}
+                >
+                  {SCOPES.map(([scope, label]) => (
+                    <option key={scope} value={scope}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </div>
+          <span className={styles.hint}>{chanceOf(replay.slots)}</span>
+        </>
+      )}
+    </Section>
+  );
+}
+
 function Failing({ editing }: { readonly editing: Editing }) {
   const { id, step, change } = editing;
   const retry = asObject(step.retry_policy);
@@ -1491,6 +1664,7 @@ export function StepForm({
       {prompt && <Prompt editing={editing} choices={choices} />}
       {prompt && <Model editing={editing} />}
       {tool && <Tool editing={editing} />}
+      {!tool && <Replaying editing={editing} />}
       <Inputs editing={editing} choices={choices} />
       <Outputs editing={editing} />
       <Conditions editing={editing} choices={choices} />

@@ -109,6 +109,7 @@ export const LARGE_MODEL: ModelSummary = {
   maximum_output_tokens: 32_000,
   input_usd_per_million_tokens: 3,
   output_usd_per_million_tokens: 15,
+  efforts: [],
   authorized: true,
   command: "azathoth model show openrouter/acme/large",
 };
@@ -126,6 +127,7 @@ export const SMALL_MODEL: ModelSummary = {
   maximum_output_tokens: null,
   input_usd_per_million_tokens: 0,
   output_usd_per_million_tokens: 0,
+  efforts: [],
   authorized: false,
   command: "azathoth model show openrouter/acme/small:free",
 };
@@ -143,6 +145,7 @@ export const BEDROCK_MODEL: ModelSummary = {
   maximum_output_tokens: null,
   input_usd_per_million_tokens: null,
   output_usd_per_million_tokens: null,
+  efforts: [],
   authorized: false,
   command: "azathoth model show bedrock/zeta.mini-v1",
 };
