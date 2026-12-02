@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from tests.test_ci import runs
+from tests.test_package import azathoth_requirement
 
 PROJECT_ROOT = Path(__file__).parents[1]
 
@@ -58,7 +59,8 @@ def test_the_build_checks_the_wheel_it_publishes_as_ci_does() -> None:
         "python -m build",
         "python scripts/check_wheel.py dist/*.whl",
         'python -m venv "$RUNNER_TEMP/release-check"',
-        '"$RUNNER_TEMP/release-check/bin/python" -m pip install dist/*.whl',
+        f'"$RUNNER_TEMP/release-check/bin/python" -m pip install {azathoth_requirement()}'
+        "dist/*.whl",
         'test "$("$RUNNER_TEMP/release-check/bin/azathoth-ui" --version)" = "azathoth-ui $VERSION"',
         '\'"$RUNNER_TEMP/release-check/bin/python" "$GITHUB_WORKSPACE/scripts/smoke.py"\'',
     ]
@@ -131,3 +133,14 @@ def test_releasing_publishes_this_versions_changelog_entry_as_the_github_release
 
 def test_releasing_lists_the_two_places_the_version_is_kept() -> None:
     assert "```text\npyproject.toml\nsrc/azathoth_ui/__init__.py\n```" in releasing()
+
+
+def test_releasing_says_how_to_release_a_pre_release() -> None:
+    text = " ".join(releasing().split())
+
+    assert "## Pre-releases" in releasing()
+    assert (
+        'add `"azathoth-ai>=<azathoth pre-release>,==<major>.<minor>.*"` after '
+        '`"azathoth-ui==<version>"`'
+    ) in text
+    assert "gh release create v<version> --prerelease" in text

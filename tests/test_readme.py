@@ -24,10 +24,10 @@ def test_every_link_is_absolute_so_it_works_on_pypi() -> None:
 def test_it_says_which_azathoth_it_needs_and_that_it_is_released() -> None:
     readme = " ".join(text().split())
 
-    assert "and needs Azathoth 1.6." in readme
+    assert "and needs Azathoth 1.7." in readme
     assert "beta" not in readme.lower()
     assert "pre-release" not in readme
-    for prerelease in ("1.5.0a", "1.5.0b", "1.6.0a", "1.6.0b"):
+    for prerelease in ("1.5.0a", "1.5.0b", "1.6.0a", "1.6.0b", "1.7.0a", "1.7.0b"):
         assert prerelease not in readme, prerelease
 
 
@@ -36,7 +36,7 @@ def test_it_installs_from_pypi_with_azathoth_beside_it() -> None:
 
     assert "## Installing it\n" in readme
     assert "```bash\npython -m pip install azathoth-ui\n```" in readme
-    assert "pip brings Azathoth 1.6 with it, from PyPI." in readme
+    assert "pip brings Azathoth 1.7 with it, from PyPI." in readme
 
 
 def test_it_runs_with_uv_without_installing_anything_first() -> None:
@@ -44,3 +44,20 @@ def test_it_runs_with_uv_without_installing_anything_first() -> None:
 
     assert "```bash\nuvx azathoth-ui\n```" in readme
     assert "[uv](https://docs.astral.sh/uv/)" in readme
+
+
+def test_it_says_what_the_editor_does_with_azathoth_1_7_and_records_it() -> None:
+    readme = " ".join(text().split())
+
+    for words in (
+        "The Setup page, in the rail, names every provider",
+        "Acme Large, low effort",
+        "keeping from 0 to 999 of them",
+        "the latest answer found",
+        "a workflow's Replays tab",
+    ):
+        assert words in readme, words
+    assert (
+        "https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/"
+        "0021-providers-efforts-and-replay-in-the-editor.md"
+    ) in readme

@@ -63,11 +63,12 @@ jobs:
         run: python scripts/check_wheel.py dist/*.whl
 
       # The wheel alone, outside the checkout: its own requirement brings
-      # Azathoth from PyPI, as it does for anyone who installs it.
+      # Azathoth from PyPI, as it does for anyone who installs it. While the
+      # editor builds on Azathoth's pre-release, it is named, as CI names it.
       - name: Install the wheel into a clean environment
         run: |
           python -m venv "$RUNNER_TEMP/release-check"
-          "$RUNNER_TEMP/release-check/bin/python" -m pip install dist/*.whl
+          "$RUNNER_TEMP/release-check/bin/python" -m pip install "azathoth-ai>=1.7.0b1,==1.7.*" dist/*.whl
 
       - name: Require the command to report the declared version
         working-directory: ${{ runner.temp }}

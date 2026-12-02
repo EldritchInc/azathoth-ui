@@ -116,6 +116,25 @@ Remove-Item -Recurse -Force ~/azathoth-ui-testpypi-check
 dependencies from PyPI, because TestPyPI does not carry them. Pinning
 `==<version>` makes sure the trial version is what was installed.
 
+## Pre-releases
+
+A pre-release of the editor, such as `1.7.0b1`, builds on Azathoth's
+pre-release of the same minor release. pip takes a pre-release only when one
+is named, so while the editor builds on one, `make install`, CI and the
+release workflow name it, as `tests/test_package.py`'s
+`AZATHOTH_PRERELEASE` says, and the final release names none.
+
+It is released as any other, with three differences:
+
+- in the TestPyPI trial, and wherever it is installed, add
+  `"azathoth-ai>=<azathoth pre-release>,==<major>.<minor>.*"` after
+  `"azathoth-ui==<version>"`, or pip will not take Azathoth's pre-release;
+- the GitHub Release is marked as one, with
+  `gh release create v<version> --prerelease`, beside the title and notes
+  below;
+- PyPI shows the latest final release on the editor's page, so a person
+  installs the pre-release only by naming it.
+
 ## Release
 
 A release is triggered by pushing a version tag from the merged, validated

@@ -37,7 +37,8 @@ The table names each at the editor's own instance.
 | --- | --- |
 | `GET /api/instance` | The instance, as `describe()` |
 | `GET /api/commands` | The instance's name, and what goes before an `azathoth` command so that it acts on that instance, quoted for this computer's shell: `{"instance", "prefix"}` ([ADR 0009](0009-one-editor-any-instance.md)) |
-| `GET /api/editor` | The editor's version, its shell, and the providers it was opened with, by name |
+| `GET /api/editor` | The editor's version, its shell, and the providers its instance reaches, by name |
+| `GET /api/providers` | Every provider Azathoth knows, in its order, with whether the instance reaches it, the variables it reads and its guide; never what a variable holds ([ADR 0021](0021-providers-efforts-and-replay-in-the-editor.md)) |
 | `GET /api/workflows` | Every workflow at its latest revision |
 | `GET /api/workflows/{id}?revision=` | One revision with its document, the latest by default |
 | `GET /api/workflows/{id}/history?limit=` | Its revisions, newest first |
@@ -90,6 +91,8 @@ The table names each at the editor's own instance.
 | `POST /api/workflows/check` | Every reason importing a workflow document would refuse it, saving nothing ([ADR 0007](0007-running-and-watching-workflows.md)) |
 | `POST /api/workflows/readiness?sensitivity=` | Whether each step of a workflow document could run here now, asking the providers; with a label, for input so labelled |
 | `GET /api/workflows/{id}/runs?limit=` | A workflow's kept runs, newest first |
+| `GET /api/workflows/{id}/replays` | How each of its steps that asks a model was answered across its configured and production runs, asked or replayed, what that spent and saved, and how often its model agreed with itself; never an answer ([ADR 0021](0021-providers-efforts-and-replay-in-the-editor.md)) |
+| `GET /api/replays` | The same, summed, for each workflow with runs, in the list's order |
 | `GET /api/runs/{run_id}` | One kept run, with its input, its result, its steps and its latest judgment |
 | `GET /api/runs/{run_id}/feedback` | Every judgment of a run, newest first ([ADR 0012](0012-judges-and-a-runs-evidence-in-the-editor.md)) |
 | `POST /api/runs/{run_id}/feedback` | Records one judgment, from `{"disposition", "reason", "corrected_output"}`, the last two optional; any other field is refused: 201 |
@@ -105,7 +108,7 @@ The table names each at the editor's own instance.
 | `GET /api/invocations/{id}/annotations` | Its run's verified citations |
 | `POST /api/models/matching` | The local portfolio's models that meet `{"requirements", "sensitivity"}`, in the order a run tries them; with a label, only those that may receive input so labelled |
 | `POST /api/live/steps` | Starts trying one step of a document alone, from `{"document", "step_id", "inputs", "files", "input" \| "file", "sensitivity"}`: 201 |
-| `POST /api/live/runs` | Starts a live run of a workflow, from `{"workflow_id", "input" \| "file", "sensitivity"}`: 201 ([ADR 0007](0007-running-and-watching-workflows.md)) |
+| `POST /api/live/runs` | Starts a live run of a workflow, from `{"workflow_id", "input" \| "file", "sensitivity", "replay"}`, the label and the replay mode optional: 201 ([ADR 0007](0007-running-and-watching-workflows.md)) |
 | `POST /api/live/invocations` | Invokes a workflow in production as a live run, from `{"workflow_id", "input" \| "file", "idempotency_key", "sensitivity"}`, the key and the label optional: 201 ([ADR 0010](0010-production-in-the-editor.md)) |
 | `POST /api/live/invocations/{id}/resume` | Resumes an incomplete invocation as a live run: 201, or 409 once it has completed |
 | `POST /api/live/benchmarks` | Runs a workflow against a benchmark as a live run, from `{"benchmark_id", "workflow_id"}`: 201, or 404 before anything starts for an unknown benchmark or workflow ([ADR 0012](0012-judges-and-a-runs-evidence-in-the-editor.md)) |
@@ -147,6 +150,10 @@ The table names each at the editor's own instance.
   Azathoth is asked, and a run given a label but no input is refused with
   Azathoth's own message. A live run describes the label it was given, or
   `null` ([ADR 0011](0011-sensitivity-and-model-policy-in-the-editor.md)).
+- **A replay mode is Azathoth's own.** A run's `replay` is `slots`, as its
+  steps say and the default, `latest` or `off`; any other value is refused
+  as `invalid_argument` (422) before Azathoth is asked. An invocation takes
+  none, since production replays only as its steps say ([ADR 0021](0021-providers-efforts-and-replay-in-the-editor.md)).
 - **A resume names what it resumes.** A live run describes the interrupted
   run it picks up as `resumes_run_id`, or `null`. A content store that fails
   as citations are exported is `content_unavailable`, 502, since it failed

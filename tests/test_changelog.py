@@ -52,6 +52,25 @@ def test_the_finding_release_says_what_it_adds_and_records_it() -> None:
     ) in entry
 
 
+def test_the_azathoth_1_7_release_says_what_it_adds_and_records_it() -> None:
+    text = CHANGELOG.read_text(encoding="utf-8")
+    entry = " ".join(text.split("\n## 1.7.0b1\n", 1)[1].split("\n## ", 1)[0].split())
+
+    for words in (
+        "GET {instance}/providers",
+        "Acme Large, low effort",
+        "Unchecking every effort removes `efforts`",
+        "Turning it off removes `replay`",
+        "Replays tab",
+        "A Setup page in the rail",
+    ):
+        assert words in entry, words
+    assert (
+        "https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/"
+        "0021-providers-efforts-and-replay-in-the-editor.md"
+    ) in entry
+
+
 def test_the_first_release_says_nothing_of_pre_releases() -> None:
     text = CHANGELOG.read_text(encoding="utf-8")
 
