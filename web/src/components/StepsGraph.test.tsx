@@ -5,7 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { describeWorkflow, type WorkflowView } from "../documents";
 import { stepsOf, type JsonObject } from "../editing";
-import { TRIAGE_DOCUMENT, uuid, VALID_DOCUMENT } from "../test/documents";
+import {
+  CHILD_ID,
+  MAPPING_DOCUMENT,
+  TRIAGE_DOCUMENT,
+  uuid,
+  VALID_DOCUMENT,
+} from "../test/documents";
 import { SERVER, serving } from "../test/instances";
 import { keptStepRun, type StepRun } from "../running";
 import { ComposingContext, type Composing, type Edit } from "./composing";
@@ -58,6 +64,43 @@ describe("StepsGraph", () => {
       "output",
     );
     expect(node("Classify ticket")).toHaveTextContent("Prompt");
+  });
+
+  it("shows the workflow a step runs in place of the settings naming it", () => {
+    const [step] = stepsOf(MAPPING_DOCUMENT);
+    const view = describeWorkflow({
+      ...MAPPING_DOCUMENT,
+      steps: [{ ...step, message: "Count each text" }],
+    });
+
+    render(<StepsGraph view={view} />);
+    const mapper = node("Count each text");
+    const call = within(mapper).getByText(`Maps ${CHILD_ID}`);
+
+    expect(mapper).toHaveTextContent("Tool · map_workflow");
+    expect(call).toHaveAttribute("data-kind", "call");
+    expect(call).toHaveAttribute("title", "up to 10 items, 6 at a time, 60 s each, 90 s in all");
+    expect(within(mapper).queryByText(/^settings = /)).toBeNull();
+    expect(within(mapper).getByText("results")).toHaveAttribute("data-kind", "result");
+  });
+
+  it("names a tool step's runtime when the step is called by its tool", () => {
+    render(<StepsGraph view={describeWorkflow(MAPPING_DOCUMENT)} />);
+
+    expect(node("map_workflow")).toHaveTextContent("Tool · process");
+  });
+
+  it("gives a long title's middle way on its node, and shows it whole on hover", () => {
+    const title = "D1: Cheap Triage of the suspects from their signatures";
+    const view = describeWorkflow({
+      steps: [{ id: "a", specification: { metadata: { name: title } } }],
+    });
+
+    render(<StepsGraph view={view} />);
+    const shown = screen.getByTitle(title);
+
+    expect(shown).toHaveTextContent("D1: Cheap Tri…r signatures");
+    expect(shown.textContent).toHaveLength(26);
   });
 
   it("marks a step that runs only on a condition", () => {

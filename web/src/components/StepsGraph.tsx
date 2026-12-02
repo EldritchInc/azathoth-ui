@@ -35,7 +35,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { layers, type StepView, type WorkflowView } from "../documents";
+import { callVerb, layers, middleEllipsis, type StepView, type WorkflowView } from "../documents";
 import { addInput, addStep, removeStep, setResult, type StepKind } from "../editing";
 import {
   canvasHeight,
@@ -67,10 +67,14 @@ import { ComposingContext, joining, unjoining, type Offer } from "./composing";
 import { RunningContext } from "./runningContext";
 import { StepInspector } from "./StepInspector";
 import styles from "./StepsGraph.module.css";
+import { WorkflowName } from "./WorkflowName";
 
 const EDGE_KINDS: readonly EdgeKind[] = ["data", "condition", "order"];
 
 const MAXIMUM_TAGS = 3;
+
+/** The most characters of a step's title its node shows, its middle given way past it. */
+const TITLE_LENGTH = 26;
 
 /** How many names of a folded layer's steps its node lists. */
 const FOLD_TITLES = 3;
@@ -123,10 +127,27 @@ function Icon({
   );
 }
 
+/**
+ * Returns what a step is, in a line: a tool step called by something other
+ * than its tool names the tool, and otherwise its runtime (ADR 0020).
+ */
 function kindLine(step: StepView): string {
-  const extra = step.kind === "tool" ? step.runtime : step.answers;
+  const extra =
+    step.kind === "tool"
+      ? step.toolName !== null && step.toolName !== step.title
+        ? step.toolName
+        : step.runtime
+      : step.answers;
 
   return extra === null ? KIND_NAMES[step.kind] : `${KIND_NAMES[step.kind]} · ${extra}`;
+}
+
+/** A value a step's node shows under its title: what it is, and how it reads. */
+interface Tag {
+  readonly key: string;
+  readonly kind: "call" | "constant" | "output" | "result";
+  readonly content: ReactNode;
+  readonly title?: string;
 }
 
 const STATE_ICONS: Readonly<Record<StepState, ReactNode>> = {
@@ -157,16 +178,27 @@ function StepNode({ data, selected }: NodeProps<StepFlowNode>) {
   const composing = use(ComposingContext);
   const editing = composing !== null;
   const problems = composing?.problems.get(step.id) ?? [];
-  const tags = [
-    ...constants.map((constant) => ({
-      key: `constant-${constant.name}`,
-      text: `${constant.name} = ${constant.value}`,
-      kind: "constant",
+  const verb = callVerb(step);
+  const tags: Tag[] = [
+    ...step.calls.map((call): Tag => ({
+      key: `call-${call.workflow}`,
+      kind: "call",
+      content: (
+        <>
+          {verb} <WorkflowName id={call.workflow} />
+        </>
+      ),
+      title: call.settings.join(", "),
     })),
-    ...step.outputs.map((name) => ({
+    ...constants.map((constant): Tag => ({
+      key: `constant-${constant.name}`,
+      kind: "constant",
+      content: `${constant.name} = ${constant.value}`,
+    })),
+    ...step.outputs.map((name): Tag => ({
       key: `output-${name}`,
-      text: name,
       kind: name === result ? "result" : "output",
+      content: name,
     })),
   ];
   const shown = tags.slice(0, MAXIMUM_TAGS);
@@ -207,14 +239,19 @@ function StepNode({ data, selected }: NodeProps<StepFlowNode>) {
         )}
       </div>
       <p className={styles.stepTitle} title={step.title}>
-        {step.title}
+        {middleEllipsis(step.title, TITLE_LENGTH)}
       </p>
       {runState !== null && <RunState state={runState} />}
       {runState === null && tags.length > 0 && (
         <ul className={styles.tags}>
           {shown.map((tag) => (
-            <li key={tag.key} className={styles.tag} data-kind={tag.kind}>
-              {tag.text}
+            <li
+              key={tag.key}
+              className={styles.tag}
+              data-kind={tag.kind}
+              title={tag.title === "" ? undefined : tag.title}
+            >
+              {tag.content}
             </li>
           ))}
           {hidden > 0 && <li className={styles.more}>+{hidden}</li>}

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { describeBenchmark, describeTool, describeWorkflow, layers, preview } from "./documents";
+import {
+  callVerb,
+  describeBenchmark,
+  describeTool,
+  describeWorkflow,
+  layers,
+  middleEllipsis,
+  preview,
+} from "./documents";
 import {
   BENCHMARK_DOCUMENT,
   CHILD_ID,
@@ -13,16 +21,62 @@ import {
 describe("describeWorkflow", () => {
   const view = describeWorkflow(REVIEW_DOCUMENT);
 
-  it("names the workflow a step runs, and its settings in words", () => {
+  it("names the workflow a step runs, the input naming it, and its settings in words", () => {
     const [mapper] = describeWorkflow(MAPPING_DOCUMENT).steps;
 
     expect(mapper?.calls).toEqual([
       {
         workflow: CHILD_ID,
+        input: "settings",
         settings: ["up to 10 items", "6 at a time", "60 s each", "90 s in all"],
       },
     ]);
     expect(view.steps.every((step) => step.calls.length === 0)).toBe(true);
+  });
+
+  it("names a step by its name, its description, its message, then its tool", () => {
+    const tool = { requirement: { name: "map_workflow", version: "1.0.0" } };
+    const titles = describeWorkflow({
+      steps: [
+        { specification: { metadata: { name: "Named", description: "Described" } } },
+        { specification: { metadata: { description: "  Described\nat length" } } },
+        { specification: tool, message: "Mapping each chunk\nwith care" },
+        { specification: tool, message: "" },
+        {},
+      ],
+    }).steps.map((step) => step.title);
+
+    expect(titles).toEqual([
+      "Named",
+      "Described",
+      "Mapping each chunk",
+      "map_workflow",
+      "Unnamed step",
+    ]);
+  });
+
+  it("keeps a tool step's tool by name beside its title", () => {
+    const [mapper] = describeWorkflow(MAPPING_DOCUMENT).steps;
+
+    expect(mapper?.toolName).toBe("map_workflow");
+    expect(view.steps.map((step) => step.toolName)).toEqual([null, "merge_reviews", null]);
+  });
+
+  it("says how a step runs the workflows it names", () => {
+    const run = (name: string): string => {
+      const [step] = describeWorkflow({
+        steps: [{ specification: { requirement: { name, version: "1.0.0" } } }],
+      }).steps;
+
+      return step === undefined ? "" : callVerb(step);
+    };
+
+    expect(["map_workflow", "loop_workflow", "run_workflow", "my_runner"].map(run)).toEqual([
+      "Maps",
+      "Loops",
+      "Runs",
+      "Runs",
+    ]);
   });
 
   it("lists every step in the document's order, with what it is", () => {
@@ -309,6 +363,19 @@ describe("describeBenchmark", () => {
     expect(
       describeBenchmark({ cases: [{ input: "a", sensitivity: "secret" }] }).cases[0]?.sensitivity,
     ).toBe("internal");
+  });
+});
+
+describe("middleEllipsis", () => {
+  it("leaves a short text as it is", () => {
+    expect(middleEllipsis("wf-c5-diagnose", 14)).toBe("wf-c5-diagnose");
+  });
+
+  it("gives a long text's middle way, keeping its start and its end", () => {
+    expect(middleEllipsis("wf-write-code-v2-diagnose", 13)).toBe("wf-wri…agnose");
+    expect(middleEllipsis("wf-write-code-v2-diagnose", 13)).toHaveLength(13);
+    expect(middleEllipsis("abcdef", 4)).toBe("ab…f");
+    expect(middleEllipsis("abcdef", 1)).toBe("…");
   });
 });
 

@@ -91,6 +91,30 @@ describe("WorkflowSteps", () => {
     ).toEqual(describeWorkflow(VALID_DOCUMENT).steps.map((step) => step.title));
   });
 
+  it("names the workflow a step runs on its node and on its line", async () => {
+    const answers = {
+      ...SERVER,
+      [`/api/workflows/${CHILD_ID}`]: [
+        200,
+        { ...WORKFLOW_DETAIL, id: CHILD_ID, name: "count one", document: VALID_DOCUMENT },
+      ],
+    } as const;
+
+    renderAt(<WorkflowSteps document={MAPPING_DOCUMENT} />, { answers });
+
+    expect(await screen.findByText("Maps count one")).toHaveAttribute("data-kind", "call");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Compact" }));
+
+    const line = within(screen.getByRole("list", { name: "The steps, one to a line" }))
+      .getAllByRole("listitem")
+      .at(0);
+
+    expect(line?.querySelector("summary")).toHaveTextContent(
+      "map_workflowmap_workflow 1.0.0 · maps count one",
+    );
+  });
+
   it("says when the workflow a step runs is not one this instance holds", async () => {
     renderAt(<WorkflowSteps document={MAPPING_DOCUMENT} />, { path: "/?step=mapper" });
 

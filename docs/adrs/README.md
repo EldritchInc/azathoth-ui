@@ -26,3 +26,4 @@ the editor follows them, and the one it rests on is
 | [0017](0017-a-remotes-token-from-its-command.md) | A Remote's Token from Its Command | Accepted |
 | [0018](0018-choosing-a-steps-model.md) | Choosing a Step's Model | Accepted |
 | [0019](0019-finding-the-way-among-many-workflows.md) | Finding the Way Among Many Workflows | Accepted |
+| [0020](0020-seeing-inside-a-step.md) | Seeing Inside a Step | Accepted |

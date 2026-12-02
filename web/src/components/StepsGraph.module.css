@@ -269,6 +269,16 @@
   color: var(--amber);
 }
 
+.tag[data-kind="call"] {
+  flex: 0 1 auto;
+  max-width: 100%;
+  border-color: color-mix(in srgb, var(--orbit) 40%, var(--line));
+  background: color-mix(in srgb, var(--orbit) 10%, transparent);
+  color: var(--orbit);
+  font-family: var(--sans);
+  font-weight: 600;
+}
+
 .more {
   color: var(--faint);
   font-family: var(--sans);

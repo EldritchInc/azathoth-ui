@@ -22,7 +22,10 @@ import {
  * values, which an interface is not, so these are readonly object types.
  */
 
-/** A step's node: its view, and what it reads as constants. */
+/**
+ * A step's node: its view, and what it reads as constants, but for those
+ * that name a workflow it runs, which the node shows as that workflow (ADR 0020).
+ */
 export type StepNodeData = Readonly<{
   step: StepView;
   constants: readonly { readonly name: string; readonly value: string }[];
@@ -155,8 +158,11 @@ export function flowNodes(graph: WorkflowGraph): FlowNode[] {
       };
     }
 
+    const calling = new Set(node.step.calls.map((call) => call.input));
     const constants = node.step.inputs.flatMap((input) =>
-      input.source.kind === "constant" ? [{ name: input.name, value: input.source.value }] : [],
+      input.source.kind === "constant" && !calling.has(input.name)
+        ? [{ name: input.name, value: input.source.value }]
+        : [],
     );
 
     return {
