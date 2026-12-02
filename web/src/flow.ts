@@ -8,7 +8,7 @@ import type { Edge, Node } from "@xyflow/react";
 
 import type { StepView } from "./documents";
 import {
-  COLUMN_GAP,
+  NODE_SIZE,
   type EdgeKind,
   type GraphEdge,
   type GraphNode,
@@ -68,8 +68,8 @@ export type FlowEdgeData = Readonly<{
 /** An edge of a workflow's graph. */
 export type FlowEdge = Edge<FlowEdgeData, "workflow">;
 
-/** The size of a step's node. */
-export const STEP_SIZE = { width: 216, height: 88 } as const;
+/** The size of a step's node, unless it is opened larger (ADR 0020). */
+export const STEP_SIZE = NODE_SIZE;
 
 /** The size of the input's and the result's nodes. */
 export const END_SIZE = { width: 128, height: 44 } as const;
@@ -168,10 +168,10 @@ export function flowNodes(graph: WorkflowGraph): FlowNode[] {
     return {
       id: node.id,
       type: "step",
-      position: { x: node.x - STEP_SIZE.width / 2, y: node.y - STEP_SIZE.height / 2 },
+      position: { x: node.x - node.width / 2, y: node.y - node.height / 2 },
       data: { step: node.step, constants, result },
-      width: STEP_SIZE.width,
-      height: STEP_SIZE.height,
+      width: node.width,
+      height: node.height,
       ariaLabel: node.step.title,
       draggable: false,
       connectable: false,
@@ -256,20 +256,43 @@ export function edgePath(
  */
 export function openingNodes(graph: WorkflowGraph, width: number): { readonly id: string }[] {
   const shown = width / READABLE_ZOOM - STEP_SIZE.width - MARGIN;
-  const columns = Math.max(1, Math.floor(shown / COLUMN_GAP));
+  const reach = new Map<number, number>();
 
-  return graph.nodes.filter((node) => node.column <= columns).map((node) => ({ id: node.id }));
+  for (const node of graph.nodes) {
+    const right = node.x + (node.width - STEP_SIZE.width) / 2;
+
+    reach.set(node.column, Math.max(reach.get(node.column) ?? right, right));
+  }
+  return graph.nodes
+    .filter((node) => node.column <= 1 || (reach.get(node.column) ?? 0) <= shown)
+    .map((node) => ({ id: node.id }));
+}
+
+/**
+ * Returns the extent of a graph along one axis: from the start of its first
+ * node, or of a step's room around a lane, to the end of its last.
+ */
+function extent(graph: WorkflowGraph, axis: "x" | "y"): number {
+  const length = (size: { readonly width: number; readonly height: number }): number =>
+    axis === "x" ? size.width : size.height;
+  const spans = [
+    ...graph.nodes.map((node) => [node[axis], length(node)] as const),
+    ...graph.edges.flatMap((edge) =>
+      edge.points.map((point) => [point[axis], length(STEP_SIZE)] as const),
+    ),
+  ];
+
+  return spans.length === 0
+    ? 0
+    : Math.max(...spans.map(([at, size]) => at + size / 2)) -
+        Math.min(...spans.map(([at, size]) => at - size / 2));
 }
 
 /** Returns how tall the canvas is for a graph: enough for all of it, within bounds. */
 export function canvasHeight(graph: WorkflowGraph): number {
-  const ys = [
-    ...graph.nodes.map((node) => node.y),
-    ...graph.edges.flatMap((edge) => edge.points.map((point) => point.y)),
-  ];
-  const span = ys.length === 0 ? 0 : Math.max(...ys) - Math.min(...ys);
+  const height = graph.nodes.length === 0 ? STEP_SIZE.height : extent(graph, "y");
 
-  return Math.min(MAXIMUM_HEIGHT, Math.max(MINIMUM_HEIGHT, span + STEP_SIZE.height + MARGIN));
+  return Math.min(MAXIMUM_HEIGHT, Math.max(MINIMUM_HEIGHT, height + MARGIN));
 }
 
 /** How far a canvas zooms out, unless a graph needs to zoom out further to be seen whole. */
@@ -287,10 +310,9 @@ export function minimumZoom(
     return FURTHEST_ZOOM;
   }
 
-  const xs = graph.nodes.map((node) => node.x);
-  const ys = graph.nodes.map((node) => node.y);
-  const width = Math.max(...xs) - Math.min(...xs) + STEP_SIZE.width + MARGIN;
-  const height = Math.max(...ys) - Math.min(...ys) + STEP_SIZE.height + MARGIN;
+  const nodesOnly = { ...graph, edges: [] };
+  const width = extent(nodesOnly, "x") + MARGIN;
+  const height = extent(nodesOnly, "y") + MARGIN;
   const fits = Math.floor(Math.min(canvas.width / width, canvas.height / height) * 1000) / 1000;
 
   return Math.min(FURTHEST_ZOOM, fits);

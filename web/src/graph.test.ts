@@ -11,6 +11,7 @@ import {
   layerOfFold,
   RESULT_NODE,
   LANE_GAP,
+  NODE_SIZE,
   ROW_GAP,
   stepNode,
   wideLayers,
@@ -20,7 +21,7 @@ import { LAYERED_DOCUMENT, REVIEW_DOCUMENT, TRIAGE_DOCUMENT } from "./test/docum
 
 function graphOf(
   document: Record<string, unknown>,
-  options?: { readonly arrange?: boolean; readonly folded?: ReadonlySet<number> },
+  options?: Parameters<typeof buildGraph>[1],
 ): WorkflowGraph {
   const graph = buildGraph(describeWorkflow(document), options);
 
@@ -251,6 +252,83 @@ describe("buildGraph", () => {
     expect(at[RESULT_NODE]).toEqual([5 * COLUMN_GAP, 0]);
   });
 
+  it("gives every node the size of a step as a rule", () => {
+    expect(triage.nodes.every((node) => node.width === 216 && node.height === 88)).toBe(true);
+  });
+
+  describe("with a step larger than the rest", () => {
+    const size = { width: 616, height: 388 };
+    const grown = graphOf(TRIAGE_DOCUMENT, { sizes: new Map([[stepNode("log"), size]]) });
+    const at = (graph: WorkflowGraph, id: string): readonly [number, number] => {
+      const node = graph.nodes.find((each) => each.id === id);
+
+      return node === undefined ? [Number.NaN, Number.NaN] : [node.x, node.y];
+    };
+
+    it("is that size, and the rest are as they were", () => {
+      const log = grown.nodes.find((node) => node.id === stepNode("log"));
+
+      expect([log?.width, log?.height]).toEqual([616, 388]);
+      expect(
+        grown.nodes
+          .filter((node) => node.id !== stepNode("log"))
+          .every((node) => node.width === NODE_SIZE.width && node.height === NODE_SIZE.height),
+      ).toBe(true);
+    });
+
+    it("widens its column, moving the columns after it clear by as much", () => {
+      const extra = size.width - NODE_SIZE.width;
+
+      expect(at(grown, INPUT_NODE)[0]).toBe(0);
+      expect(at(grown, stepNode("classify"))[0]).toBe(COLUMN_GAP);
+      expect(at(grown, stepNode("log"))[0]).toBe(2 * COLUMN_GAP + extra / 2);
+      expect(at(grown, RESULT_NODE)[0]).toBe(5 * COLUMN_GAP + extra);
+    });
+
+    it("heightens its row, moving the rows around it clear of it", () => {
+      const column = grown.nodes.filter((node) => node.column === 2).sort((a, b) => a.row - b.row);
+
+      column.slice(1).forEach((node, index) => {
+        const above = column[index];
+
+        expect(above).toBeDefined();
+        if (above !== undefined) {
+          expect(node.y - node.height / 2 - (above.y + above.height / 2)).toBeGreaterThanOrEqual(
+            ROW_GAP - NODE_SIZE.height,
+          );
+        }
+      });
+    });
+
+    it("keeps every lane clear of it, and crosses no more edges", () => {
+      const log = grown.nodes.find((node) => node.id === stepNode("log"));
+
+      for (const point of grown.edges.flatMap((edge) => edge.points)) {
+        const inside =
+          log !== undefined &&
+          Math.abs(point.x - log.x) < log.width / 2 &&
+          Math.abs(point.y - log.y) < log.height / 2;
+
+        expect(inside).toBe(false);
+      }
+      expect(columnsOf(grown)).toEqual(columnsOf(triage));
+      expect(crossings(grown)).toBe(crossings(triage));
+    });
+
+    it("is never smaller than a step, and sizes only steps", () => {
+      const small = graphOf(TRIAGE_DOCUMENT, {
+        sizes: new Map([
+          [stepNode("log"), { width: 10, height: 10 }],
+          [INPUT_NODE, size],
+        ]),
+      });
+
+      expect(small.nodes.map((node) => [node.x, node.y, node.width, node.height])).toEqual(
+        triage.nodes.map((node) => [node.x, node.y, node.width, node.height]),
+      );
+    });
+  });
+
   it("passes an edge that spans columns through a lane in each, clear of the steps", () => {
     const route = (source: string, target: string) =>
       triage.edges.find((edge) => edge.source === source && edge.target === target)?.points;
@@ -347,6 +425,7 @@ describe("crossings", () => {
     row: y,
     x,
     y,
+    ...NODE_SIZE,
     alsoProducedBy: [],
     members: [],
   });

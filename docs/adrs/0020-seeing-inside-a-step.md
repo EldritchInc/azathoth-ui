@@ -49,6 +49,13 @@ panel's side: a constant was one line of JSON that nothing could wrap.
 - **The settings naming a workflow are told, not shown.** They are said in
   words under "Runs the workflow", and not again among the constants; the
   settings whole unfold beneath, as "Its settings, whole".
+- **A step's node can be larger than the rest, and the graph makes room.**
+  Its column is wider and its row taller by as much as it is larger, so the
+  columns after it and the rows around it move clear of it, and the edges
+  passing its column keep to their lanes. The order of every column, and so
+  every crossing, is what it would be were it not larger. The canvas grows
+  as tall, zooms out as far, and opens on as many columns as the larger
+  graph needs.
 
 ## Consequences
 

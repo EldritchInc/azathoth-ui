@@ -28,11 +28,14 @@ import {
 } from "./graph";
 import { LAYERED_DOCUMENT, TRIAGE_DOCUMENT } from "./test/documents";
 
+const LARGER = { width: 616, height: 388 };
+
 function graphOf(
   document: Record<string, unknown>,
   folded: ReadonlySet<number> = new Set(),
+  sizes: ReadonlyMap<string, { readonly width: number; readonly height: number }> = new Map(),
 ): WorkflowGraph {
-  const graph = buildGraph(describeWorkflow(document), { folded });
+  const graph = buildGraph(describeWorkflow(document), { folded, sizes });
 
   if (graph === null) {
     throw new Error("The workflow has no graph.");
@@ -129,6 +132,51 @@ describe("flowEdges", () => {
     expect(named[`${stepNode("polish")}->${RESULT_NODE}`]).toBe(
       "Polish answer passes answer to the result",
     );
+  });
+});
+
+describe("a larger step", () => {
+  const graph = graphOf(TRIAGE_DOCUMENT, new Set(), new Map([[stepNode("log"), LARGER]]));
+
+  it("draws at its size, around its centre", () => {
+    const log = graph.nodes.find((node) => node.id === stepNode("log"));
+    const drawn = flowNodes(graph).find((node) => node.id === stepNode("log"));
+
+    expect([drawn?.width, drawn?.height]).toEqual([LARGER.width, LARGER.height]);
+    expect(drawn?.position).toEqual({
+      x: (log?.x ?? 0) - LARGER.width / 2,
+      y: (log?.y ?? 0) - LARGER.height / 2,
+    });
+  });
+
+  const chain = {
+    steps: Array.from({ length: 6 }, (_, index) => ({
+      id: `s${String(index)}`,
+      depends_on: index === 0 ? [] : [`s${String(index - 1)}`],
+    })),
+  };
+  const opened = graphOf(chain, new Set(), new Map([[stepNode("s1"), LARGER]]));
+  const closed = graphOf(chain);
+
+  it("makes the canvas taller, and lets it zoom out further", () => {
+    const canvas = { width: 400, height: 400 };
+
+    expect(canvasHeight(closed)).toBe(320);
+    expect(canvasHeight(opened)).toBe(LARGER.height + 120);
+    expect(minimumZoom(opened, canvas)).toBeLessThan(minimumZoom(closed, canvas));
+  });
+
+  it("opens the graph with fewer columns, as it takes the room of more", () => {
+    const columns = (of: WorkflowGraph): number =>
+      new Set(
+        openingNodes(of, 2000).flatMap(
+          ({ id }) => of.nodes.find((node) => node.id === id)?.column ?? [],
+        ),
+      ).size;
+
+    expect(columns(closed)).toBe(7);
+    expect(columns(opened)).toBeLessThan(columns(closed));
+    expect(columns(opened)).toBeGreaterThanOrEqual(2);
   });
 });
 
