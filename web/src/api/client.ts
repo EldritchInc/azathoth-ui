@@ -27,7 +27,9 @@ import {
   isSpendReport,
   isInterruptedRun,
   isJudgeSummary,
+  isProviderStatus,
   isReplayReport,
+  isWorkflowReplays,
   isRunChildSummary,
   isRunFeedback,
   importOf,
@@ -91,8 +93,10 @@ import {
   type CaseComparison,
   type FeedbackDisposition,
   type InterruptedRun,
+  type ProviderStatus,
   type ReplayMode,
   type ReplayReport,
+  type WorkflowReplays,
   type JudgeSummary,
   type RunChildSummary,
   type RunFeedback,
@@ -1280,6 +1284,22 @@ export function fetchReplays(
   options: RequestOptions = {},
 ): Promise<ReplayReport> {
   return oneOf(workflowPath(workflowId, "/replays"), isReplayReport, options);
+}
+
+/**
+ * Returns what replay did in each workflow of the instance that has runs:
+ * `GET {base}/replays` (Azathoth's ADR 0153).
+ */
+export function fetchInstanceReplays(options: RequestOptions = {}): Promise<WorkflowReplays[]> {
+  return fetchItems(at(options, "/replays"), isWorkflowReplays, options);
+}
+
+/**
+ * Returns every provider Azathoth knows, and whether the instance reaches
+ * it: `GET {base}/providers` (Azathoth's ADR 0154).
+ */
+export function fetchProviders(options: RequestOptions = {}): Promise<ProviderStatus[]> {
+  return fetchItems(at(options, "/providers"), isProviderStatus, options);
 }
 
 /** An interrupted run to resume, and the workflow it is a run of (ADR 0012). */

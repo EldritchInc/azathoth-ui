@@ -2870,3 +2870,56 @@ export function isReplayReport(value: unknown): value is ReplayReport {
     isMoney(value.saved_usd)
   );
 }
+
+/**
+ * One model provider Azathoth knows, and whether the instance reaches it
+ * (Azathoth's ADR 0154): the variables that turn it on and configure it,
+ * never what they hold, and its guide.
+ */
+export interface ProviderStatus {
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly variables: readonly string[];
+  readonly guide: string | null;
+}
+
+/** Returns whether a value is one provider's status. */
+export function isProviderStatus(value: unknown): value is ProviderStatus {
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    typeof value.enabled === "boolean" &&
+    isTextList(value.variables) &&
+    isTextOrNull(value.guide)
+  );
+}
+
+/** What replay did in one workflow that has runs, as `GET {instance}/replays` names it. */
+export interface WorkflowReplays {
+  readonly workflow_id: string;
+  readonly name: string;
+  readonly configured_runs: number;
+  readonly production_runs: number;
+  /** How many of its steps asked a model in them. */
+  readonly steps: number;
+  readonly asked: number;
+  readonly replayed: number;
+  readonly spent_usd: number;
+  readonly saved_usd: number;
+}
+
+/** Returns whether a value is what replay did in one workflow. */
+export function isWorkflowReplays(value: unknown): value is WorkflowReplays {
+  return (
+    isRecord(value) &&
+    typeof value.workflow_id === "string" &&
+    typeof value.name === "string" &&
+    isCount(value.configured_runs) &&
+    isCount(value.production_runs) &&
+    isCount(value.steps) &&
+    isCount(value.asked) &&
+    isCount(value.replayed) &&
+    isMoney(value.spent_usd) &&
+    isMoney(value.saved_usd)
+  );
+}

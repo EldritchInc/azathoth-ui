@@ -416,6 +416,30 @@ def test_a_workflows_replays_are_read_from_its_runs(
     )
 
 
+def test_an_instances_replays_name_each_workflow_with_runs(
+    client: TestClient,
+) -> None:
+    assert client.get("/api/replays").json() == {"items": []}
+
+    finished(client, started(client, {"workflow_id": WORKFLOW_ID, "input": "one two"}))
+
+    assert client.get("/api/replays").json() == {
+        "items": [
+            {
+                "workflow_id": WORKFLOW_ID,
+                "name": "count",
+                "configured_runs": 1,
+                "production_runs": 0,
+                "steps": 0,
+                "asked": 0,
+                "replayed": 0,
+                "spent_usd": 0.0,
+                "saved_usd": 0.0,
+            }
+        ]
+    }
+
+
 def test_a_file_is_a_runs_input(
     client: TestClient,
 ) -> None:

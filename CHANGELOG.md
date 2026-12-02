@@ -37,6 +37,14 @@ recorded answers.
   workflow's Replays tab, from `GET {instance}/workflows/{id}/replays`,
   says for each step how many answers were asked and replayed, what they
   spent and saved, and how often its model agreed with itself.
+- A Setup page in the rail says how an instance is set up to run models,
+  each remote's read from it. It names every provider Azathoth knows,
+  whether it is on, the variables it reads, never what they hold, and its
+  guide. It lists the models served from your own hardware, `local/...`
+  and `ollama/...`, with their efforts, prices and whether the portfolio
+  holds them, or says how to turn them on. It says what replay did in
+  each workflow whose steps asked a model, from `GET {instance}/replays`,
+  linking to its Replays tab.
 - A step is named by what it does: its name, then its description, its
   message or its tool, with a long name shortened in the middle. A step
   that runs a workflow names it, linked to its page.

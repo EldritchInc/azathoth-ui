@@ -66,6 +66,26 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Judges" })).toBeVisible();
   });
 
+  it("offers the instance's setup", async () => {
+    renderAt(<App />, {
+      answers: {
+        ...SERVER,
+        "/api/providers": [200, { items: [] }],
+        "/api/replays": [200, { items: [] }],
+      },
+    });
+    const setup = within(screen.getByRole("navigation", { name: "Editor" })).getByRole("link", {
+      name: "Setup",
+    });
+
+    expect(setup).toHaveAttribute("href", "/setup");
+
+    fireEvent.click(setup);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Setup" })).toBeVisible();
+    expect(setup).toHaveAttribute("aria-current", "page");
+  });
+
   it("opens the page its address names, and marks it in the rail", async () => {
     renderAt(<App />, { path: "/tools" });
 

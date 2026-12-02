@@ -40,7 +40,9 @@ import {
   fetchCommands,
   fetchService,
   fetchDetail,
+  fetchInstanceReplays,
   fetchInterruptedRuns,
+  fetchProviders,
   fetchReplays,
   fetchInvocation,
   fetchInvocationAnnotations,
@@ -125,7 +127,9 @@ import type {
   InstanceCommands,
   ServiceDescription,
   InterruptedRun,
+  ProviderStatus,
   ReplayReport,
+  WorkflowReplays,
   InvocationDetail,
   InvocationSummary,
   JudgeSummary,
@@ -220,6 +224,8 @@ export const queryKeys = {
   children: (runId: string) => ["runs", "children", runId] as const,
   interrupted: (workflowId: string) => ["runs", "interrupted", workflowId] as const,
   replays: (workflowId: string) => ["runs", "replays", workflowId] as const,
+  instanceReplays: ["runs", "replays"] as const,
+  providers: ["models", "providers"] as const,
   invocationAnnotations: (invocationId: string) =>
     ["invocations", "annotations", invocationId] as const,
   benchmarkCases: (benchmarkId: string, revision: number | null) =>
@@ -1049,6 +1055,27 @@ export function useReplays(workflowId: string): UseQueryResult<ReplayReport, Api
   return useQuery<ReplayReport, ApiFailure>({
     queryKey: scoped(scope, queryKeys.replays(workflowId)),
     queryFn: ({ signal }) => fetchReplays(workflowId, { signal, base: scope.api }),
+  });
+}
+
+/** Returns what replay did in each workflow of the instance that has runs. */
+export function useInstanceReplays(): UseQueryResult<WorkflowReplays[], ApiFailure> {
+  const scope = useScope();
+
+  return useQuery<WorkflowReplays[], ApiFailure>({
+    queryKey: scoped(scope, queryKeys.instanceReplays),
+    queryFn: ({ signal }) => fetchInstanceReplays({ signal, base: scope.api }),
+  });
+}
+
+/** Returns every provider Azathoth knows, and whether the instance reaches it. */
+export function useProviders(): UseQueryResult<ProviderStatus[], ApiFailure> {
+  const scope = useScope();
+
+  return useQuery<ProviderStatus[], ApiFailure>({
+    queryKey: scoped(scope, queryKeys.providers),
+    queryFn: ({ signal }) => fetchProviders({ signal, base: scope.api }),
+    staleTime: 60_000,
   });
 }
 

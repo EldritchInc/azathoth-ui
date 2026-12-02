@@ -349,6 +349,43 @@ def workflow_replays(
     return one(instance_of(request).runs.replays(workflow_id))
 
 
+def instance_replays(
+    request: Request,
+) -> Response:
+    """`GET /api/replays`: what replay did in each workflow that has runs, in the list's order.
+
+    Each names the workflow, how many of its configured and production runs
+    were read, how many of its steps asked a model, how many answers were
+    asked and replayed, and what they spent and saved (Azathoth's ADR 0153).
+    A workflow with no runs is left out. It holds no answer.
+    """
+
+    instance = instance_of(request)
+    found: list[dict[str, object]] = []
+
+    for workflow in instance.workflows.list():
+        report = instance.runs.replays(workflow.id)
+
+        if report.configured_runs + report.production_runs == 0:
+            continue
+
+        found.append(
+            {
+                "workflow_id": str(workflow.id),
+                "name": workflow.name,
+                "configured_runs": report.configured_runs,
+                "production_runs": report.production_runs,
+                "steps": len(report.steps),
+                "asked": sum(step.asked for step in report.steps),
+                "replayed": sum(step.replayed for step in report.steps),
+                "spent_usd": report.spent_usd,
+                "saved_usd": report.saved_usd,
+            }
+        )
+
+    return JSONResponse({"items": found})
+
+
 def get_run(
     request: Request,
 ) -> Response:
@@ -518,6 +555,7 @@ def browsing_routes() -> list[Route]:
         Route("/workflows/{workflow_id}/diff", workflow_diff, methods=["GET"]),
         Route("/workflows/{workflow_id}/runs", workflow_runs, methods=["GET"]),
         Route("/workflows/{workflow_id}/replays", workflow_replays, methods=["GET"]),
+        Route("/replays", instance_replays, methods=["GET"]),
         Route("/runs/{run_id}", get_run, methods=["GET"]),
         Route("/tools", list_tools, methods=["GET"]),
         Route("/tools/import", import_tool, methods=["POST"]),

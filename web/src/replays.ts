@@ -23,7 +23,9 @@ function percent(part: number, whole: number): string {
 }
 
 /** Returns how many runs a report read: "12 configured, 40 production". */
-export function runsRead(report: ReplayReport): string {
+export function runsRead(
+  report: Pick<ReplayReport, "configured_runs" | "production_runs">,
+): string {
   return `${String(report.configured_runs)} configured, ${String(report.production_runs)} production`;
 }
 
@@ -38,8 +40,8 @@ export function replaySettingOf(step: ReplayedStep): string {
   return step.replay_scope === null ? slots : `${slots}, scope ${step.replay_scope}`;
 }
 
-/** Returns how many of a step's answers were replayed, and what share: "38 (73%)". */
-export function replayedOf(step: ReplayedStep): string {
+/** Returns how many of the answers were replayed, and what share: "38 (73%)". */
+export function replayedOf(step: Pick<ReplayedStep, "asked" | "replayed">): string {
   const answers = step.asked + step.replayed;
 
   return answers === 0

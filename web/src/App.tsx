@@ -23,6 +23,7 @@ import { RemoteList } from "./components/RemoteList";
 import { RemotePage } from "./components/RemotePage";
 import { RevisionDiffPage } from "./components/RevisionDiff";
 import { RunPage } from "./components/RunPage";
+import { SetupPage } from "./components/SetupPage";
 import { SpendPage } from "./components/SpendPage";
 import { InvocationPage } from "./components/InvocationPage";
 import { InvokeWorkflow } from "./components/InvokeWorkflow";
@@ -81,6 +82,7 @@ function InstancePages({ overview }: { readonly overview: ReactNode }) {
       <Route path="models/*" element={<ModelPage />} />
       <Route path="judges" element={<JudgeList />} />
       <Route path="spend" element={<SpendPage />} />
+      <Route path="setup" element={<SetupPage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
