@@ -36,6 +36,15 @@ function wholeNumber(value: unknown): number | null {
 
 const PREVIEW_LENGTH = 200;
 
+/** Returns a value whole: text as it is, anything else as indented JSON. */
+export function whole(value: unknown): string {
+  return typeof value === "string"
+    ? value
+    : value === undefined
+      ? "nothing"
+      : JSON.stringify(value, null, 2);
+}
+
 /** Returns a value as a short line: text as it is, anything else as compact JSON. */
 export function preview(value: unknown): string {
   const shown =
@@ -46,13 +55,14 @@ export function preview(value: unknown): string {
 
 /**
  * Where a value a step reads comes from: the workflow's input, an output of
- * a named step, whatever the context holds under a name, or a constant.
+ * a named step, whatever the context holds under a name, or a constant, as
+ * a short line and whole (ADR 0020).
  */
 export type SourceView =
   | { readonly kind: "input"; readonly field: string }
   | { readonly kind: "step"; readonly step: string; readonly name: string | null }
   | { readonly kind: "context"; readonly name: string }
-  | { readonly kind: "constant"; readonly value: string }
+  | { readonly kind: "constant"; readonly value: string; readonly whole: string }
   | { readonly kind: "unknown" };
 
 /** One input of a step, and where its value comes from, in words and as a source. */
@@ -76,6 +86,7 @@ export interface StepView {
   readonly description: string | null;
   readonly message: string | null;
   readonly tool: string | null;
+  readonly toolName: string | null;
   readonly runtime: string | null;
   readonly prompt: string | null;
   readonly answers: string | null;
@@ -91,14 +102,19 @@ export interface StepView {
   readonly calls: readonly CallView[];
 }
 
-/** A workflow a step runs, and what the step's settings say of how, in words (ADR 0019). */
+/**
+ * A workflow a step runs, the input whose constant names it, and what the
+ * step's settings say of how, in words (ADRs 0019 and 0020).
+ */
 export interface CallView {
   readonly workflow: string;
+  readonly input: string;
   readonly settings: readonly string[];
 }
 
-/** A workflow, as a person reads it: its steps, and the output that is its result. */
+/** A workflow, as a person reads it: its ID, its steps, and the output that is its result. */
 export interface WorkflowView {
+  readonly id?: string | null;
   readonly steps: readonly StepView[];
   readonly result: string | null;
 }
@@ -170,9 +186,11 @@ const SETTING_WORDS: readonly (readonly [string, (value: number) => string])[] =
  */
 function callsOf(step: Record_): CallView[] {
   const calls: CallView[] = [];
-  const visit = (value: unknown): void => {
+  const visit = (input: string, value: unknown): void => {
     if (Array.isArray(value)) {
-      value.forEach(visit);
+      value.forEach((item) => {
+        visit(input, item);
+      });
       return;
     }
 
@@ -187,6 +205,7 @@ function callsOf(step: Record_): CallView[] {
     if (workflow !== null && !calls.some((call) => call.workflow === workflow)) {
       calls.push({
         workflow,
+        input,
         settings: SETTING_WORDS.flatMap(([key, words]) => {
           const setting = wholeNumber(fields[key]);
 
@@ -194,24 +213,68 @@ function callsOf(step: Record_): CallView[] {
         }),
       });
     }
-    Object.values(fields).forEach(visit);
+    Object.values(fields).forEach((field) => {
+      visit(input, field);
+    });
   };
 
   for (const input of list(step.inputs)) {
-    const source = record(record(input)?.source);
+    const fields = record(input);
+    const source = record(fields?.source);
 
     if (source !== null && "value" in source) {
-      visit(source.value);
+      visit(text(fields?.name) ?? "unnamed", source.value);
     }
   }
   return calls;
 }
 
+/** How a standard tool runs the workflow it names, as a verb (ADR 0020). */
+const CALL_VERBS: Readonly<Record<string, string>> = {
+  map_workflow: "Maps",
+  loop_workflow: "Loops",
+  run_workflow: "Runs",
+};
+
+/** Returns how a step runs the workflows it names: "Maps", "Loops", or "Runs" for any other. */
+export function callVerb(step: StepView): string {
+  return (step.toolName === null ? undefined : CALL_VERBS[step.toolName]) ?? "Runs";
+}
+
+/**
+ * Returns a text no longer than a length, its middle given way to an
+ * ellipsis when it is longer, so both its start and its end still show
+ * (ADR 0020).
+ */
+export function middleEllipsis(value: string, length: number): string {
+  if (value.length <= length) {
+    return value;
+  }
+
+  const kept = Math.max(length - 1, 0);
+  const head = Math.ceil(kept / 2);
+
+  return `${value.slice(0, head)}…${value.slice(value.length - (kept - head))}`;
+}
+
+function firstLine(value: string | null): string | null {
+  return value === null ? null : text(value.trim().split("\n", 1)[0]?.trim());
+}
+
+/**
+ * Returns what a step is called: its name, or else the first line of its
+ * description, or else the first line of what it says as it runs, or else
+ * its tool's name (ADR 0020). A tool step has no name or description of its
+ * own, so its message is what says what it is for.
+ */
 function stepTitle(step: Record_): string {
   const specification = record(step.specification);
+  const metadata = record(specification?.metadata);
 
   return (
-    text(record(specification?.metadata)?.name) ??
+    text(metadata?.name) ??
+    firstLine(text(metadata?.description)) ??
+    firstLine(text(step.message)) ??
     text(record(specification?.requirement)?.name) ??
     "Unnamed step"
   );
@@ -229,7 +292,7 @@ function sourceOf(value: unknown): SourceView {
     return step === null ? { kind: "unknown" } : { kind: "step", step, name: text(source.name) };
   }
   if ("value" in source) {
-    return { kind: "constant", value: preview(source.value) };
+    return { kind: "constant", value: preview(source.value), whole: whole(source.value) };
   }
 
   const name = text(source.name);
@@ -284,6 +347,7 @@ export function describeWorkflow(document: Record_): WorkflowView {
   };
 
   return {
+    id: text(record(document.metadata)?.id),
     steps: steps.map((step): StepView => {
       const specification = record(step.specification) ?? {};
       const requirement = record(specification.requirement);
@@ -309,6 +373,7 @@ export function describeWorkflow(document: Record_): WorkflowView {
           requirement === null
             ? null
             : [text(requirement.name), text(requirement.version)].filter(Boolean).join(" "),
+        toolName: requirement === null ? null : text(requirement.name),
         runtime: text(requirement?.runtime),
         prompt,
         answers: kind === "prompt" && specification.output_format === "json" ? "JSON" : null,

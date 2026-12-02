@@ -1,6 +1,6 @@
 import { use, type ReactNode } from "react";
 
-import { describeWorkflow, type CallView, type StepView } from "../documents";
+import { describeWorkflow, middleEllipsis, type CallView, type StepView } from "../documents";
 import { stepNode, type GraphNode, type WorkflowGraph } from "../graph";
 import { connections, type Connection } from "../paths";
 import { useDetail } from "../queries";
@@ -30,11 +30,29 @@ function Section({ title, children }: { readonly title: string; readonly childre
 /** How many of a workflow's steps a step that runs it names before it counts the rest. */
 const NAMED_STEPS = 8;
 
+/** The longest value a constant shows whole; a longer one shows its start and end, unfolding. */
+const SHORT_VALUE = 40;
+
+/** A value shown whole when it is short, and otherwise in short, unfolding to the whole (ADR 0020). */
+function Whole({ value, summary }: { readonly value: string; readonly summary: string }) {
+  if (value.length <= SHORT_VALUE && !value.includes("\n")) {
+    return <code className={styles.constantValue}>{value}</code>;
+  }
+  return (
+    <details className={styles.raw}>
+      <summary>
+        <code className={styles.constantValue}>{middleEllipsis(summary, SHORT_VALUE)}</code>
+      </summary>
+      <pre>{value}</pre>
+    </details>
+  );
+}
+
 /**
  * A workflow a step runs: its name, linked to its page, what the step's
  * settings say of how it runs it, and its steps (ADR 0019).
  */
-function CalledWorkflow({ call }: { readonly call: CallView }) {
+function CalledWorkflow({ call, raw }: { readonly call: CallView; readonly raw: string | null }) {
   const detail = useDetail("workflows", { id: call.workflow }, null);
   const name = detail.data?.name ?? call.workflow;
   const titles =
@@ -68,19 +86,34 @@ function CalledWorkflow({ call }: { readonly call: CallView }) {
           {more > 0 && <li className={styles.settings}>and {more} more</li>}
         </ol>
       )}
+      {raw !== null && (
+        <details className={styles.raw}>
+          <summary>
+            Its <code>{call.input}</code>, whole
+          </summary>
+          <pre>{raw}</pre>
+        </details>
+      )}
     </li>
   );
 }
 
-function Calls({ calls }: { readonly calls: readonly CallView[] }) {
-  if (calls.length === 0) {
+function Calls({ step }: { readonly step: StepView }) {
+  if (step.calls.length === 0) {
     return null;
   }
+
+  const rawOf = (call: CallView): string | null => {
+    const source = step.inputs.find((input) => input.name === call.input)?.source;
+
+    return source?.kind === "constant" ? source.whole : null;
+  };
+
   return (
-    <Section title={calls.length === 1 ? "Runs the workflow" : "Runs the workflows"}>
-      <ul className={styles.chips}>
-        {calls.map((call) => (
-          <CalledWorkflow key={call.workflow} call={call} />
+    <Section title={step.calls.length === 1 ? "Runs the workflow" : "Runs the workflows"}>
+      <ul className={styles.calls}>
+        {step.calls.map((call) => (
+          <CalledWorkflow key={call.workflow} call={call} raw={rawOf(call)} />
         ))}
       </ul>
     </Section>
@@ -200,8 +233,11 @@ export function StepInspector({
 
   const { from, to } = connections(graph, id);
   const titles = new Map(graph.nodes.map((each) => [each.id, each]));
+  const calling = new Set(step.calls.map((call) => call.input));
   const constants = step.inputs.flatMap((input) =>
-    input.source.kind === "constant" ? [{ name: input.name, value: input.source.value }] : [],
+    input.source.kind === "constant" && !calling.has(input.name)
+      ? [{ name: input.name, value: input.source.value, whole: input.source.whole }]
+      : [],
   );
   const failure = [
     step.attempts !== null && step.attempts > 1
@@ -246,7 +282,7 @@ export function StepInspector({
     return (
       <aside className={styles.inspector} aria-label={`Step: ${step.title}`}>
         {header}
-        <Calls calls={step.calls} />
+        <Calls step={step} />
         <StepForm composing={composing} id={step.id} />
         <Joined title="Leads to" joined={to} leading onSelect={onSelect} />
       </aside>
@@ -261,14 +297,15 @@ export function StepInspector({
       {running !== null && (
         <StepRunPanel run={running.get(step.id) ?? keptStepRun(undefined)} title={step.title} />
       )}
-      <Calls calls={step.calls} />
+      <Calls step={step} />
       <Joined title="Comes from" joined={from} leading={false} onSelect={onSelect} />
       {constants.length > 0 && (
         <Section title="Constants">
-          <ul className={styles.chips}>
+          <ul className={styles.constants}>
             {constants.map((constant) => (
               <li key={constant.name} className={styles.constant}>
-                {constant.name} = {constant.value}
+                <code className={styles.constantName}>{constant.name}</code>
+                <Whole value={constant.whole} summary={constant.value} />
               </li>
             ))}
           </ul>

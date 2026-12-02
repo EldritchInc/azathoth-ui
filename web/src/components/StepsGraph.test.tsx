@@ -5,7 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { describeWorkflow, type WorkflowView } from "../documents";
 import { stepsOf, type JsonObject } from "../editing";
-import { TRIAGE_DOCUMENT, uuid, VALID_DOCUMENT } from "../test/documents";
+import {
+  CHILD_ID,
+  MAPPING_DOCUMENT,
+  TRIAGE_DOCUMENT,
+  uuid,
+  VALID_DOCUMENT,
+} from "../test/documents";
 import { SERVER, serving } from "../test/instances";
 import { keptStepRun, type StepRun } from "../running";
 import { ComposingContext, type Composing, type Edit } from "./composing";
@@ -58,6 +64,65 @@ describe("StepsGraph", () => {
       "output",
     );
     expect(node("Classify ticket")).toHaveTextContent("Prompt");
+  });
+
+  it("shows the workflow a step runs in place of the settings naming it", () => {
+    const [step] = stepsOf(MAPPING_DOCUMENT);
+    const view = describeWorkflow({
+      ...MAPPING_DOCUMENT,
+      steps: [{ ...step, message: "Count each text" }],
+    });
+
+    render(<StepsGraph view={view} />);
+    const mapper = node("Count each text");
+    const call = within(mapper).getByText(`Maps ${CHILD_ID}`);
+
+    expect(mapper).toHaveTextContent("Tool · map_workflow");
+    expect(call).toHaveAttribute("data-kind", "call");
+    expect(call).toHaveAttribute("title", "up to 10 items, 6 at a time, 60 s each, 90 s in all");
+    expect(within(mapper).queryByText(/^settings = /)).toBeNull();
+    expect(within(mapper).getByText("results")).toHaveAttribute("data-kind", "result");
+  });
+
+  it("opens a step in place, larger, and says when nothing can be read for it", () => {
+    render(<StepsGraph view={describeWorkflow(MAPPING_DOCUMENT)} />);
+    const wrapper = node("map_workflow").closest<HTMLElement>(".react-flow__node");
+
+    expect(wrapper?.style.width).toBe("216px");
+
+    fireEvent.click(screen.getByRole("button", { name: "Open what map_workflow maps" }));
+
+    expect(node("map_workflow")).toHaveAttribute("data-opened", "true");
+    expect(node("map_workflow")).toHaveTextContent("Nothing to read it from here.");
+    expect(node("map_workflow").closest<HTMLElement>(".react-flow__node")?.style.width).toBe(
+      "640px",
+    );
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("offers no opening for a step that runs no workflow", () => {
+    render(<StepsGraph view={triage()} />);
+
+    expect(screen.queryByRole("button", { name: /^Open what/ })).toBeNull();
+  });
+
+  it("names a tool step's runtime when the step is called by its tool", () => {
+    render(<StepsGraph view={describeWorkflow(MAPPING_DOCUMENT)} />);
+
+    expect(node("map_workflow")).toHaveTextContent("Tool · process");
+  });
+
+  it("gives a long title's middle way on its node, and shows it whole on hover", () => {
+    const title = "D1: Cheap Triage of the suspects from their signatures";
+    const view = describeWorkflow({
+      steps: [{ id: "a", specification: { metadata: { name: title } } }],
+    });
+
+    render(<StepsGraph view={view} />);
+    const shown = screen.getByTitle(title);
+
+    expect(shown).toHaveTextContent("D1: Cheap Tri…r signatures");
+    expect(shown.textContent).toHaveLength(26);
   });
 
   it("marks a step that runs only on a condition", () => {
@@ -130,8 +195,34 @@ describe("StepsGraph with a chosen step", () => {
     render(<StepsGraph view={triage()} selected="merge" />);
     const details = inspector();
 
-    expect(within(details).getByText("limit = 3")).toBeInTheDocument();
+    expect(within(details).getByText("limit").closest("li")).toHaveTextContent("limit3");
     expect(within(details).getByText("this step waits for it")).toBeInTheDocument();
+  });
+
+  it("shows a long constant in short, unfolding to the whole of it", () => {
+    const rules = { keep: ["names", "numbers"], drop: "everything else", within: 12 };
+    const view = describeWorkflow({
+      steps: [
+        {
+          id: "a",
+          specification: { metadata: { name: "Filter" } },
+          inputs: [
+            { name: "rules", source: { value: rules } },
+            { name: "limit", source: { value: 3 } },
+          ],
+        },
+      ],
+    });
+
+    render(<StepsGraph view={view} selected="a" />);
+    const details = inspector();
+    const folded = within(details).getByText("rules").closest("li")?.querySelector("details");
+
+    expect(within(details).getByText("3").tagName).toBe("CODE");
+    expect(folded).not.toBeNull();
+    expect(folded?.open).toBe(false);
+    expect(folded?.querySelector("summary")?.textContent).toHaveLength(40);
+    expect(JSON.parse(folded?.querySelector("pre")?.textContent ?? "")).toEqual(rules);
   });
 
   it("dims what is not on a path through the chosen step, and marks the step", () => {

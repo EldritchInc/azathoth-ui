@@ -27,6 +27,11 @@
  *
  * A wide layer can be folded into one node that stands for all its steps;
  * every edge to or from one of them then goes to or from the fold.
+ *
+ * A step's node can be larger than the rest, as one opened to show the
+ * workflow it runs is (ADR 0020). Its column is then wider and its row
+ * taller by as much as it is larger, so the columns after it and the rows
+ * below it move clear of it, and nothing else about the layout changes.
  */
 
 import { layers, type SourceView, type StepView, type WorkflowView } from "./documents";
@@ -40,7 +45,16 @@ export interface AlsoProduced {
   readonly steps: readonly string[];
 }
 
-/** One node, with its column and row, and its centre in the graph's coordinates. */
+/** How large something is, in the graph's coordinates. */
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The size of a node as a rule: a step's, as the canvas draws it. */
+export const NODE_SIZE: Size = { width: 216, height: 88 };
+
+/** One node, with its column and row, its centre in the graph's coordinates, and its size. */
 export interface GraphNode {
   readonly id: string;
   readonly kind: NodeKind;
@@ -50,6 +64,8 @@ export interface GraphNode {
   readonly row: number;
   readonly x: number;
   readonly y: number;
+  readonly width: number;
+  readonly height: number;
   readonly alsoProducedBy: readonly AlsoProduced[];
   readonly members: readonly StepView[];
 }
@@ -306,19 +322,37 @@ function arrange(
   return best;
 }
 
-/** Returns where each node and lane is: its column's x, and a y that centres the column. */
+/**
+ * Returns where each node and lane is: its column's x, and a y that centres
+ * the column. A node larger than `NODE_SIZE` widens its column and heightens
+ * its row by as much as it is larger.
+ */
 function place(
   columns: readonly (readonly string[])[],
   lanes: ReadonlySet<string>,
+  sizeOf: (id: string) => Size,
 ): Map<string, Point> {
+  const wider = columns.map((ids) =>
+    Math.max(
+      0,
+      ...ids.filter((id) => !lanes.has(id)).map((id) => sizeOf(id).width - NODE_SIZE.width),
+    ),
+  );
+  let x = 0;
+
   return new Map(
     columns.flatMap((ids, column) => {
-      const heights = ids.map((id) => (lanes.has(id) ? LANE_GAP : ROW_GAP));
+      x += column === 0 ? 0 : COLUMN_GAP + ((wider[column - 1] ?? 0) + (wider[column] ?? 0)) / 2;
+
+      const at = x;
+      const heights = ids.map((id) =>
+        lanes.has(id) ? LANE_GAP : ROW_GAP + sizeOf(id).height - NODE_SIZE.height,
+      );
       let top = -heights.reduce((sum, height) => sum + height, 0) / 2;
 
       return ids.map((id, index): [string, Point] => {
         const height = heights[index] ?? ROW_GAP;
-        const point: Point = [column * COLUMN_GAP, top + height / 2];
+        const point: Point = [at, top + height / 2];
 
         top += height;
         return [id, point];
@@ -329,7 +363,8 @@ function place(
 
 /**
  * Returns a workflow's graph, with each column's rows ordered to keep edges
- * from crossing, or in the document's order when `arrange` is false.
+ * from crossing, or in the document's order when `arrange` is false. A step
+ * node `sizes` names is that size, and never smaller than `NODE_SIZE`.
  *
  * Returns `null` when the workflow's steps cannot be layered.
  */
@@ -338,7 +373,12 @@ export function buildGraph(
   {
     arrange: arranged = true,
     folded = new Set(),
-  }: { readonly arrange?: boolean; readonly folded?: ReadonlySet<number> } = {},
+    sizes = new Map(),
+  }: {
+    readonly arrange?: boolean;
+    readonly folded?: ReadonlySet<number>;
+    readonly sizes?: ReadonlyMap<string, Size>;
+  } = {},
 ): WorkflowGraph | null {
   const grouped = layers(view);
 
@@ -480,9 +520,19 @@ export function buildGraph(
     }
   }
 
-  const ordered = arranged ? arrange(columns, segments) : columns;
-  const at = place(ordered, lanes);
   const steps = new Map(view.steps.map((step) => [stepNode(step.id), step]));
+  const sizeOf = (id: string): Size => {
+    const size = steps.has(id) ? sizes.get(id) : undefined;
+
+    return size === undefined
+      ? NODE_SIZE
+      : {
+          width: Math.max(NODE_SIZE.width, size.width),
+          height: Math.max(NODE_SIZE.height, size.height),
+        };
+  };
+  const ordered = arranged ? arrange(columns, segments) : columns;
+  const at = place(ordered, lanes, sizeOf);
   const members = (id: string): StepView[] => {
     const layer = layerOfFold(id);
 
@@ -519,6 +569,7 @@ export function buildGraph(
           row,
           x,
           y,
+          ...sizeOf(id),
           alsoProducedBy: step === null ? [] : (also.get(step.id) ?? []),
           members: stood,
         };

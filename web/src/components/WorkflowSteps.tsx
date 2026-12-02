@@ -1,7 +1,7 @@
-import { use, useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, use, useId, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
-import { describeWorkflow, layers, type StepView } from "../documents";
+import { callVerb, describeWorkflow, layers, type StepView } from "../documents";
 import { addStep } from "../editing";
 import { buildGraph } from "../graph";
 import { STEP_STATE_NAMES } from "../running";
@@ -10,6 +10,7 @@ import { browserStorage } from "../theme";
 import { ComposingContext, type Composing } from "./composing";
 import { RunningContext } from "./runningContext";
 import { StepsGraph } from "./StepsGraph";
+import { WorkflowName } from "./WorkflowName";
 import styles from "./WorkflowSteps.module.css";
 
 const KIND_LABELS: Record<StepView["kind"], string> = {
@@ -320,6 +321,12 @@ export function WorkflowSteps({
                   <span className={styles.lineTitle}>{step.title}</span>
                   <span className={styles.lineKind}>
                     {step.kind === "prompt" ? "Prompt" : (step.tool ?? "Step")}
+                    {step.calls.map((call) => (
+                      <Fragment key={call.workflow}>
+                        {" · "}
+                        {callVerb(step).toLowerCase()} <WorkflowName id={call.workflow} />
+                      </Fragment>
+                    ))}
                   </span>
                 </summary>
                 <ol className={styles.steps}>
