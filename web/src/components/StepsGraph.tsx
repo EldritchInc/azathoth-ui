@@ -434,7 +434,7 @@ const ARROWS: Readonly<Record<string, Direction>> = {
 const BESIDE_WIDTH = 720;
 
 /** How much of a canvas the details beside it cover, from its right edge. */
-const BESIDE_COVERS = 344;
+const BESIDE_COVERS = 408;
 
 /** The least height of a canvas being composed, so a step's form beside it has room. */
 const COMPOSING_HEIGHT = 680;

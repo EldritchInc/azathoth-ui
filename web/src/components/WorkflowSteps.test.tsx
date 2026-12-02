@@ -84,6 +84,13 @@ describe("WorkflowSteps", () => {
       `/workflows/${CHILD_ID}`,
     );
     expect(inspector).toHaveTextContent("up to 10 items, 6 at a time, 60 s each, 90 s in all");
+    expect(within(inspector).queryByRole("heading", { name: "Constants" })).toBeNull();
+    expect(
+      JSON.parse(
+        within(inspector).getByText("settings").closest("details")?.querySelector("pre")
+          ?.textContent ?? "",
+      ),
+    ).toMatchObject({ workflow_id: CHILD_ID, max_items: 10 });
     expect(
       within(within(inspector).getByRole("list", { name: "Steps of count one" }))
         .getAllByRole("listitem")

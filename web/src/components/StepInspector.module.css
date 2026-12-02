@@ -1,9 +1,12 @@
 .inspector {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 0.9rem;
+  min-width: 0;
   padding: 1rem 1.1rem 1.2rem;
-  overflow: auto;
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--raised);
@@ -185,7 +188,6 @@
   gap: 0.35rem;
 }
 
-.constant,
 .need {
   padding: 0.05rem 0.5rem;
   border: 1px solid color-mix(in srgb, var(--amber) 35%, var(--line));
@@ -194,10 +196,66 @@
   font-size: 0.8125rem;
 }
 
+/* A constant: its name, and its value whole when short, or unfolding (ADR 0020). */
+
+.constants,
+.calls {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .constant {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.15rem 0.5rem;
+  align-items: baseline;
+}
+
+.constantName {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.constantValue {
   color: var(--amber);
   font-family: var(--mono);
   font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.raw {
+  min-width: 0;
+}
+
+.raw summary {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.raw pre {
+  max-height: 12rem;
+  margin: 0.35rem 0 0;
+  padding: 0.5rem 0.7rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.constant .raw {
+  grid-column: 2;
 }
 
 .later li {

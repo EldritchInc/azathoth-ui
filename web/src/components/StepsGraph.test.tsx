@@ -173,8 +173,34 @@ describe("StepsGraph with a chosen step", () => {
     render(<StepsGraph view={triage()} selected="merge" />);
     const details = inspector();
 
-    expect(within(details).getByText("limit = 3")).toBeInTheDocument();
+    expect(within(details).getByText("limit").closest("li")).toHaveTextContent("limit3");
     expect(within(details).getByText("this step waits for it")).toBeInTheDocument();
+  });
+
+  it("shows a long constant in short, unfolding to the whole of it", () => {
+    const rules = { keep: ["names", "numbers"], drop: "everything else", within: 12 };
+    const view = describeWorkflow({
+      steps: [
+        {
+          id: "a",
+          specification: { metadata: { name: "Filter" } },
+          inputs: [
+            { name: "rules", source: { value: rules } },
+            { name: "limit", source: { value: 3 } },
+          ],
+        },
+      ],
+    });
+
+    render(<StepsGraph view={view} selected="a" />);
+    const details = inspector();
+    const folded = within(details).getByText("rules").closest("li")?.querySelector("details");
+
+    expect(within(details).getByText("3").tagName).toBe("CODE");
+    expect(folded).not.toBeNull();
+    expect(folded?.open).toBe(false);
+    expect(folded?.querySelector("summary")?.textContent).toHaveLength(40);
+    expect(JSON.parse(folded?.querySelector("pre")?.textContent ?? "")).toEqual(rules);
   });
 
   it("dims what is not on a path through the chosen step, and marks the step", () => {

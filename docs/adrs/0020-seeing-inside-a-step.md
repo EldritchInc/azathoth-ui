@@ -18,7 +18,8 @@ goes in its message, what it says as it runs, such as "Counting words".
 
 One early user, composing a workflow from many that map others, found it
 opaque: to learn what any step did meant opening it, and each step it ran
-meant opening another workflow.
+meant opening another workflow. Opened, a step's details ran off their
+panel's side: a constant was one line of JSON that nothing could wrap.
 
 ## Decision
 
@@ -39,6 +40,15 @@ meant opening another workflow.
   the tag shows its ID.
 - **The compact list says it too.** Each line names the step, its tool, and
   each workflow it runs: "map_workflow 1.0.0 · maps count one".
+- **A step's details never run off their panel.** The panel beside the graph
+  is 24 rem wide, scrolls down and never across, and breaks any value too
+  long for a line wherever it must.
+- **A constant shows whole when it is short, and in short when it is not.**
+  Its name is beside a value of 40 characters at most, else that much of it,
+  its middle given way, unfolding to the whole of it, JSON indented.
+- **The settings naming a workflow are told, not shown.** They are said in
+  words under "Runs the workflow", and not again among the constants; the
+  settings whole unfold beneath, as "Its settings, whole".
 
 ## Consequences
 
@@ -48,6 +58,8 @@ meant opening another workflow.
   words", is titled by it in the graph, the outline and the compact list.
 - Each workflow a graph's steps run is read once from the instance, when the
   graph is drawn, as the step's details already read it.
+- The details beside the graph cover 408 points of it, not 344, and a step
+  opened on the graph is placed clear of them.
 
 ## Alternatives Considered
 

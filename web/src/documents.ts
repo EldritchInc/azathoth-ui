@@ -36,6 +36,15 @@ function wholeNumber(value: unknown): number | null {
 
 const PREVIEW_LENGTH = 200;
 
+/** Returns a value whole: text as it is, anything else as indented JSON. */
+export function whole(value: unknown): string {
+  return typeof value === "string"
+    ? value
+    : value === undefined
+      ? "nothing"
+      : JSON.stringify(value, null, 2);
+}
+
 /** Returns a value as a short line: text as it is, anything else as compact JSON. */
 export function preview(value: unknown): string {
   const shown =
@@ -46,13 +55,14 @@ export function preview(value: unknown): string {
 
 /**
  * Where a value a step reads comes from: the workflow's input, an output of
- * a named step, whatever the context holds under a name, or a constant.
+ * a named step, whatever the context holds under a name, or a constant, as
+ * a short line and whole (ADR 0020).
  */
 export type SourceView =
   | { readonly kind: "input"; readonly field: string }
   | { readonly kind: "step"; readonly step: string; readonly name: string | null }
   | { readonly kind: "context"; readonly name: string }
-  | { readonly kind: "constant"; readonly value: string }
+  | { readonly kind: "constant"; readonly value: string; readonly whole: string }
   | { readonly kind: "unknown" };
 
 /** One input of a step, and where its value comes from, in words and as a source. */
@@ -281,7 +291,7 @@ function sourceOf(value: unknown): SourceView {
     return step === null ? { kind: "unknown" } : { kind: "step", step, name: text(source.name) };
   }
   if ("value" in source) {
-    return { kind: "constant", value: preview(source.value) };
+    return { kind: "constant", value: preview(source.value), whole: whole(source.value) };
   }
 
   const name = text(source.name);

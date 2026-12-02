@@ -8,6 +8,7 @@ import {
   layers,
   middleEllipsis,
   preview,
+  whole,
 } from "./documents";
 import {
   BENCHMARK_DOCUMENT,
@@ -134,7 +135,11 @@ describe("describeWorkflow", () => {
         from: "Review security: security",
         source: { kind: "step", step: "step-review", name: "security" },
       },
-      { name: "limit", from: "the constant 10", source: { kind: "constant", value: "10" } },
+      {
+        name: "limit",
+        from: "the constant 10",
+        source: { kind: "constant", value: "10", whole: "10" },
+      },
       { name: "notes", from: "the context's notes", source: { kind: "context", name: "notes" } },
     ]);
   });
@@ -376,6 +381,24 @@ describe("middleEllipsis", () => {
     expect(middleEllipsis("wf-write-code-v2-diagnose", 13)).toHaveLength(13);
     expect(middleEllipsis("abcdef", 4)).toBe("ab…f");
     expect(middleEllipsis("abcdef", 1)).toBe("…");
+  });
+});
+
+describe("whole", () => {
+  it("shows text as it is and anything else as indented JSON, however long", () => {
+    expect(whole("x".repeat(300))).toBe("x".repeat(300));
+    expect(whole({ a: [1] })).toBe('{\n  "a": [\n    1\n  ]\n}');
+    expect(whole(undefined)).toBe("nothing");
+  });
+
+  it("keeps a constant's whole value beside its short line", () => {
+    const [mapper] = describeWorkflow(MAPPING_DOCUMENT).steps;
+    const settings = mapper?.inputs.find((input) => input.name === "settings")?.source;
+
+    expect(settings?.kind === "constant" && JSON.parse(settings.whole)).toMatchObject({
+      workflow_id: CHILD_ID,
+      max_items: 10,
+    });
   });
 });
 
