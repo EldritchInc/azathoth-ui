@@ -1,14 +1,12 @@
 # Changelog
 
-## 1.7.0b1
+## 1.7.0
 
-The first pre-release of the editor for Azathoth 1.7, which reaches many
-more model providers, asks a model for an effort, and replays a step's
-recorded answers.
+The editor for Azathoth 1.7, which reaches many more model providers, asks
+a model for an effort, and replays a step's recorded answers.
 
-- The editor needs Azathoth 1.7, and builds on its latest pre-release,
-  1.7.0b2: `make install` and CI name it, so pip takes Azathoth's
-  pre-releases and no other package's.
+- The editor needs Azathoth 1.7, `azathoth-ai[mcp]==1.7.*`, as each minor
+  release of the editor needs Azathoth's.
 - `GET {instance}/providers` lists every provider Azathoth knows, whether
   the instance reaches it, the names of the variables that turn it on and
   its guide; never what a variable holds. `GET /api/editor` names the
