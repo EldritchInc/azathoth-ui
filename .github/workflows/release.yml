@@ -68,7 +68,7 @@ jobs:
       - name: Install the wheel into a clean environment
         run: |
           python -m venv "$RUNNER_TEMP/release-check"
-          "$RUNNER_TEMP/release-check/bin/python" -m pip install "azathoth-ai>=1.7.0b1,==1.7.*" dist/*.whl
+          "$RUNNER_TEMP/release-check/bin/python" -m pip install "azathoth-ai>=1.7.0b2,==1.7.*" dist/*.whl
 
       - name: Require the command to report the declared version
         working-directory: ${{ runner.temp }}
