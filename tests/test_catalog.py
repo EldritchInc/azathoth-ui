@@ -589,6 +589,57 @@ def test_the_models_a_steps_requirements_match_are_listed(
     assert all(item["authorized"] for item in answer["items"])
 
 
+class Variants(Models):
+    """Providers whose models take a low and a high effort, matched as Azathoth 1.7.0b2 does."""
+
+    def matching(
+        self,
+        requirements: Mapping[str, object],
+        *,
+        sensitivity: api.Sensitivity | None = None,
+    ) -> tuple[api.ModelSummary, ...]:
+        """Return each model's variants at the efforts asked, as Azathoth's ADR 0155 says."""
+
+        self.matched += 1
+        asked = requirements.get("efforts", [])
+
+        assert isinstance(asked, list)
+
+        return tuple(
+            model.model_copy(
+                update={
+                    "identifier": f"{model.identifier}@{effort}",
+                    "effort": effort,
+                    "efforts": ("low", "high"),
+                    "authorized": True,
+                }
+            )
+            for model in self.models
+            for effort in ("low", "high")
+            if effort in asked
+        )
+
+
+def test_a_step_asking_for_efforts_is_matched_to_the_variants_azathoth_names(
+    instance: api.Azathoth,
+    tmp_path: Path,
+) -> None:
+    client = client_of(instance, tmp_path, Variants(LARGE), Portfolio(LARGE))
+
+    status, answer = change(
+        client,
+        "/api/models/matching",
+        {"requirements": {"efforts": ["high", "low"]}},
+    )
+
+    assert status == 200
+    assert isinstance(answer, dict)
+    assert [(item["identifier"], item["effort"]) for item in answer["items"]] == [
+        (f"{LARGE}@low", "low"),
+        (f"{LARGE}@high", "high"),
+    ]
+
+
 def test_the_same_requirements_are_matched_once_until_the_portfolio_changes(
     instance: api.Azathoth,
     tmp_path: Path,

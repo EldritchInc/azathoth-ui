@@ -169,6 +169,13 @@ export interface ModelSummary {
    * `<provider>/<model>@<effort>` (Azathoth's ADR 0152); most take none.
    */
   readonly efforts: readonly string[];
+  /**
+   * The effort a variant asks its model for, its identifier then
+   * `<provider>/<model>@<effort>`, or null for a model itself. Matching names
+   * variants when a step asks for efforts (Azathoth's ADR 0155); an Azathoth
+   * older than 1.7.0b2 leaves it out.
+   */
+  readonly effort?: string | null;
   /** Whether the local portfolio holds it. */
   readonly authorized: boolean;
   readonly command: string;
@@ -668,6 +675,7 @@ export function isModelSummary(value: unknown): value is ModelSummary {
     isNumberOrNull(value.maximum_output_tokens) &&
     isNumberOrNull(value.input_usd_per_million_tokens) &&
     isNumberOrNull(value.output_usd_per_million_tokens) &&
+    (value.effort === undefined || isTextOrNull(value.effort)) &&
     typeof value.authorized === "boolean" &&
     typeof value.command === "string"
   );

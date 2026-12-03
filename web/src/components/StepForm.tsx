@@ -72,7 +72,7 @@ import {
   variantsOf,
 } from "../models";
 import { useList, useMatching, useModels } from "../queries";
-import { filterFor, meets, needsOf, variantsMeeting, type Variant } from "../selection";
+import { filterFor, meets, needsOf, variantOfSummary, type Variant } from "../selection";
 import { useDebounced } from "../useDebounced";
 import { InstanceLink } from "./InstanceLink";
 import styles from "./StepForm.module.css";
@@ -621,7 +621,7 @@ function Matches({
   }
 
   const needs = needsOf(requirements);
-  const local = variantsMeeting(matched.data, needs);
+  const local = matched.data.map(variantOfSummary);
   const choices = needs.efforts.length === 0 ? everyVariant(matched.data) : local;
   const elsewhere = (models.data?.items ?? []).filter(
     (model) => !model.authorized && meets(model, needs),

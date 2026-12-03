@@ -9,7 +9,7 @@ import {
   needsOf,
   selectionOf,
   stepsThatCouldUse,
-  variantsMeeting,
+  variantOfSummary,
   type Needs,
 } from "./selection";
 import { uuid, VALID_DOCUMENT } from "./test/documents";
@@ -140,7 +140,6 @@ describe("meets", () => {
 
 describe("efforts", () => {
   const thinking: ModelSummary = { ...LARGE_MODEL, efforts: ["low", "high"] };
-  const medium: ModelSummary = { ...SMALL_MODEL, efforts: ["medium"] };
 
   it("are met by a model that takes any of those asked", () => {
     expect(meets(thinking, needing({ efforts: ["medium", "high"] }))).toBe(true);
@@ -149,24 +148,21 @@ describe("efforts", () => {
     expect(meets(LARGE_MODEL, ANY)).toBe(true);
   });
 
-  it("name each model when none is asked for", () => {
-    expect(variantsMeeting([thinking, medium], ANY)).toEqual([
-      { model: thinking, effort: null },
-      { model: medium, effort: null },
-    ]);
+  it("read a matched model as itself, at no effort", () => {
+    expect(variantOfSummary(thinking)).toEqual({ model: thinking, effort: null });
+    expect(variantOfSummary({ ...thinking, effort: null })).toEqual({
+      model: { ...thinking, effort: null },
+      effort: null,
+    });
   });
 
-  it("name each model's variants at those asked that it takes, and no model that takes none", () => {
-    expect(
-      variantsMeeting(
-        [thinking, LARGE_MODEL, medium],
-        needing({ efforts: ["low", "medium", "high"] }),
-      ),
-    ).toEqual([
-      { model: thinking, effort: "low" },
-      { model: thinking, effort: "high" },
-      { model: medium, effort: "medium" },
-    ]);
+  it("read a matched variant as its model, at its effort", () => {
+    const low = { ...thinking, identifier: `${thinking.identifier}@low`, effort: "low" };
+
+    expect(variantOfSummary(low)).toEqual({
+      model: { ...thinking, effort: null },
+      effort: "low",
+    });
   });
 });
 
