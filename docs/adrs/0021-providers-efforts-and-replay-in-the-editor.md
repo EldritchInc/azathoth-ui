@@ -35,10 +35,8 @@ step's JSON.
 
 ## Decision
 
-- **The editor needs Azathoth 1.7.** Until 1.7.0 is released it builds on
-  its latest pre-release, now 1.7.0b2, which `make install`, CI and the
-  release workflow name, since pip takes a pre-release only when one is
-  named.
+- **The editor needs Azathoth 1.7.** It requires `azathoth-ai[mcp]==1.7.*`,
+  as each minor release of the editor requires Azathoth's.
 - **The server says which providers the instance reaches.** `GET
   {instance}/providers` is `providers.list`, as it stands: every provider
   in Azathoth's order, whether it is on, the variables it reads and its

@@ -54,7 +54,7 @@ def test_the_finding_release_says_what_it_adds_and_records_it() -> None:
 
 def test_the_azathoth_1_7_release_says_what_it_adds_and_records_it() -> None:
     text = CHANGELOG.read_text(encoding="utf-8")
-    entry = " ".join(text.split("\n## 1.7.0b1\n", 1)[1].split("\n## ", 1)[0].split())
+    entry = " ".join(text.split("\n## 1.7.0\n", 1)[1].split("\n## ", 1)[0].split())
 
     for words in (
         "GET {instance}/providers",
@@ -65,7 +65,7 @@ def test_the_azathoth_1_7_release_says_what_it_adds_and_records_it() -> None:
         "A Setup page in the rail",
         "as Azathoth's matching names them",
         "Azathoth's `runs.replay_summary`, reading every kept run once",
-        "builds on its latest pre-release, 1.7.0b2",
+        "The editor needs Azathoth 1.7, `azathoth-ai[mcp]==1.7.*`",
     ):
         assert words in entry, words
     assert (
@@ -77,5 +77,5 @@ def test_the_azathoth_1_7_release_says_what_it_adds_and_records_it() -> None:
 def test_the_first_release_says_nothing_of_pre_releases() -> None:
     text = CHANGELOG.read_text(encoding="utf-8")
 
-    for prerelease in ("1.4.0b", "1.5.0a", "1.5.0b", "1.6.0a", "1.6.0b"):
+    for prerelease in ("1.4.0b", "1.5.0a", "1.5.0b", "1.6.0a", "1.6.0b", "1.7.0a", "1.7.0b"):
         assert prerelease not in text, prerelease

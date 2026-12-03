@@ -590,7 +590,7 @@ def test_the_models_a_steps_requirements_match_are_listed(
 
 
 class Variants(Models):
-    """Providers whose models take a low and a high effort, matched as Azathoth 1.7.0b2 does."""
+    """Providers whose models take a low and a high effort, matched as Azathoth 1.7 does."""
 
     def matching(
         self,
