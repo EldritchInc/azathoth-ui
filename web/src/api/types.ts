@@ -169,6 +169,13 @@ export interface ModelSummary {
    * `<provider>/<model>@<effort>` (Azathoth's ADR 0152); most take none.
    */
   readonly efforts: readonly string[];
+  /**
+   * The effort a variant asks its model for, its identifier then
+   * `<provider>/<model>@<effort>`, or null for a model itself. Matching names
+   * variants when a step asks for efforts (Azathoth's ADR 0155); an Azathoth
+   * older than 1.7.0b2 leaves it out.
+   */
+  readonly effort?: string | null;
   /** Whether the local portfolio holds it. */
   readonly authorized: boolean;
   readonly command: string;
@@ -668,6 +675,7 @@ export function isModelSummary(value: unknown): value is ModelSummary {
     isNumberOrNull(value.maximum_output_tokens) &&
     isNumberOrNull(value.input_usd_per_million_tokens) &&
     isNumberOrNull(value.output_usd_per_million_tokens) &&
+    (value.effort === undefined || isTextOrNull(value.effort)) &&
     typeof value.authorized === "boolean" &&
     typeof value.command === "string"
   );
@@ -2894,9 +2902,13 @@ export function isProviderStatus(value: unknown): value is ProviderStatus {
   );
 }
 
-/** What replay did in one workflow that has runs, as `GET {instance}/replays` names it. */
-export interface WorkflowReplays {
+/**
+ * What replay did in one workflow that has runs, summed from its report, as
+ * Azathoth's `runs.replay_summary` names it (its ADR 0155).
+ */
+export interface WorkflowReplaySummary {
   readonly workflow_id: string;
+  /** Its name, in its latest revision, or its latest run's when it is no longer configured. */
   readonly name: string;
   readonly configured_runs: number;
   readonly production_runs: number;
@@ -2905,11 +2917,21 @@ export interface WorkflowReplays {
   readonly asked: number;
   readonly replayed: number;
   readonly spent_usd: number;
+  /** Asked answers whose cost is unknown. */
+  readonly unpriced_asked: number;
+  readonly saved_usd: number;
+  /** Replayed answers that saved an amount nobody knows. */
+  readonly unpriced_replayed: number;
+}
+
+/** What replay did across an instance: each workflow that has runs, and the totals. */
+export interface ReplaySummary {
+  readonly workflows: readonly WorkflowReplaySummary[];
+  readonly spent_usd: number;
   readonly saved_usd: number;
 }
 
-/** Returns whether a value is what replay did in one workflow. */
-export function isWorkflowReplays(value: unknown): value is WorkflowReplays {
+function isWorkflowReplaySummary(value: unknown): value is WorkflowReplaySummary {
   return (
     isRecord(value) &&
     typeof value.workflow_id === "string" &&
@@ -2919,6 +2941,19 @@ export function isWorkflowReplays(value: unknown): value is WorkflowReplays {
     isCount(value.steps) &&
     isCount(value.asked) &&
     isCount(value.replayed) &&
+    isMoney(value.spent_usd) &&
+    isCount(value.unpriced_asked) &&
+    isMoney(value.saved_usd) &&
+    isCount(value.unpriced_replayed)
+  );
+}
+
+/** Returns whether a value is what replay did across an instance. */
+export function isReplaySummary(value: unknown): value is ReplaySummary {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.workflows) &&
+    value.workflows.every(isWorkflowReplaySummary) &&
     isMoney(value.spent_usd) &&
     isMoney(value.saved_usd)
   );

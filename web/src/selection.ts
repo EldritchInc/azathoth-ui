@@ -10,7 +10,8 @@
  *
  * A step that asks for efforts runs on each matching model's variants at
  * those it takes, and never on a model that takes none of them (Azathoth's
- * ADR 0152): `variantsMeeting` says which, from the models Azathoth matched.
+ * ADR 0152). Azathoth's matching names those variants (its ADR 0155), and
+ * `variantOfSummary` reads each as its model and effort.
  */
 
 import type { ModelSummary } from "./api/types";
@@ -128,18 +129,23 @@ export interface Variant {
 }
 
 /**
- * Returns what a step whose needs the models meet would run on: each model,
- * or, when it asks for efforts, each model's variants at those it takes, in
- * the order of the efforts; a model that takes none of them is left out.
+ * Returns what one summary Azathoth matched stands for: a model, at no
+ * effort, or a variant, as its model, named by the model's own identifier,
+ * at the variant's effort.
  */
-export function variantsMeeting(models: readonly ModelSummary[], needs: Needs): Variant[] {
-  return needs.efforts.length === 0
-    ? models.map((model) => ({ model, effort: null }))
-    : models.flatMap((model) =>
-        needs.efforts
-          .filter((effort) => model.efforts.includes(effort))
-          .map((effort) => ({ model, effort })),
-      );
+export function variantOfSummary(summary: ModelSummary): Variant {
+  const effort = summary.effort ?? null;
+
+  if (effort === null) {
+    return { model: summary, effort: null };
+  }
+
+  const suffix = `@${effort}`;
+  const identifier = summary.identifier.endsWith(suffix)
+    ? summary.identifier.slice(0, -suffix.length)
+    : summary.identifier;
+
+  return { model: { ...summary, identifier, effort: null }, effort };
 }
 
 /** A workflow, as far as the editor needs one to find the steps that could use a model. */

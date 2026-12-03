@@ -1,6 +1,6 @@
 import { formatPrice, modelPath, nameOf } from "../models";
 import { useInstanceReplays, useModels, useProviders } from "../queries";
-import { replayedOf, runsRead } from "../replays";
+import { replayedOf, runsRead, savedOf, spentOf } from "../replays";
 import { isLocal, useScope } from "../scope";
 import { effortsOf, localModelsOf, localProvidersOf, providersOn } from "../setup";
 import { spendDollars } from "../spending";
@@ -162,14 +162,12 @@ function LocalModels() {
 
 /**
  * What replaying recorded answers did in each workflow whose steps asked a
- * model, read from its configured and production runs (Azathoth's ADR
- * 0153), each linking to its Replays tab.
+ * model, as Azathoth sums it from every kept run (its ADR 0155), each
+ * linking to its Replays tab, after the instance's totals.
  */
 function Replays() {
   const replays = useInstanceReplays();
-  const asking = (replays.data ?? []).filter((each) => each.asked + each.replayed > 0);
-  const spent = asking.reduce((total, each) => total + each.spent_usd, 0);
-  const saved = asking.reduce((total, each) => total + each.saved_usd, 0);
+  const asking = (replays.data?.workflows ?? []).filter((each) => each.asked + each.replayed > 0);
 
   return (
     <section className={styles.section} aria-label="Replay">
@@ -199,11 +197,11 @@ function Replays() {
             <ul className={styles.totals} aria-label="Replay totals">
               <li className={styles.tile} data-kind="estimated">
                 <span className={styles.tileLabel}>Spent</span>
-                <strong className={styles.tileValue}>{spendDollars(spent)}</strong>
+                <strong className={styles.tileValue}>{spendDollars(replays.data.spent_usd)}</strong>
               </li>
               <li className={styles.tile} data-kind="billed">
                 <span className={styles.tileLabel}>Saved</span>
-                <strong className={styles.tileValue}>{spendDollars(saved)}</strong>
+                <strong className={styles.tileValue}>{spendDollars(replays.data.saved_usd)}</strong>
               </li>
             </ul>
             <table className={structure.table}>
@@ -231,8 +229,8 @@ function Replays() {
                     <td>{runsRead(each)}</td>
                     <td>{each.asked}</td>
                     <td>{replayedOf(each)}</td>
-                    <td>{spendDollars(each.spent_usd)}</td>
-                    <td>{spendDollars(each.saved_usd)}</td>
+                    <td>{spentOf(each)}</td>
+                    <td>{savedOf(each)}</td>
                   </tr>
                 ))}
               </tbody>

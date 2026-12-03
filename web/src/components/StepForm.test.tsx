@@ -11,7 +11,9 @@ import {
   setStepName,
   stepsOf,
   type JsonObject,
+  type JsonValue,
 } from "../editing";
+import type { ModelSummary } from "../api/types";
 import type { Problem } from "../problems";
 import { uuid, VALID_DOCUMENT } from "../test/documents";
 import { answering, LARGE_MODEL, LISTED_AT, SERVER, serving, urlOf } from "../test/instances";
@@ -94,7 +96,22 @@ function fixedTo(provider: string, model: string, effort?: string): JsonObject {
 /** The large model, taking a low and a high effort. */
 const THINKING = { ...LARGE_MODEL, efforts: ["low", "high"] };
 
-/** A server whose providers serve the large model at its efforts, and matches it as `matching` does. */
+/**
+ * Returns what Azathoth matches for requirements: the large model itself, or,
+ * when they ask for efforts, its variants at those it takes (ADR 0155).
+ */
+function matchedBy(body: JsonObject): ModelSummary[] {
+  const requirements = asObject(body.requirements);
+  const asked = asList(requirements.efforts);
+
+  return asked.length === 0
+    ? [THINKING]
+    : THINKING.efforts
+        .filter((effort) => asked.includes(effort))
+        .map((effort) => ({ ...THINKING, identifier: `${THINKING.identifier}@${effort}`, effort }));
+}
+
+/** A server whose providers serve the large model at its efforts, and matches it as Azathoth does. */
 const thinking: typeof fetch = (input, init) => {
   const path = urlOf(input).pathname;
 
@@ -102,7 +119,11 @@ const thinking: typeof fetch = (input, init) => {
     return answering(200, { items: [THINKING], listed_at: LISTED_AT })(input, init);
   }
   if (path === "/api/models/matching") {
-    return answering(200, { items: [THINKING] })(input, init);
+    const body = asObject(
+      JSON.parse(typeof init?.body === "string" ? init.body : "{}") as JsonValue,
+    );
+
+    return answering(200, { items: matchedBy(body) })(input, init);
   }
   return serving(SERVER)(input, init);
 };
@@ -433,10 +454,11 @@ describe("StepForm for a prompt step", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Low" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Medium" }));
 
-    expect(
-      await screen.findByText("1 model in your local portfolio meets these needs:"),
-    ).toBeVisible();
-    expect(screen.getByRole("link", { name: "Acme Large, low effort" })).toBeVisible();
+    const low = await screen.findByRole("link", { name: "Acme Large, low effort" });
+
+    expect(low).toHaveAttribute("href", "/models/openrouter/acme/large");
+    expect(screen.getByText("1 model in your local portfolio meets these needs:")).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Acme Large" })).toBeNull();
 
     const one = choice("Or always use one of them");
 

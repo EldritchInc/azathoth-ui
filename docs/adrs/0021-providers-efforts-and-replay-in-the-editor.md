@@ -36,8 +36,9 @@ step's JSON.
 ## Decision
 
 - **The editor needs Azathoth 1.7.** Until 1.7.0 is released it builds on
-  its pre-release, 1.7.0b1, which `make install`, CI and the release
-  workflow name, since pip takes a pre-release only when one is named.
+  its latest pre-release, now 1.7.0b2, which `make install`, CI and the
+  release workflow name, since pip takes a pre-release only when one is
+  named.
 - **The server says which providers the instance reaches.** `GET
   {instance}/providers` is `providers.list`, as it stands: every provider
   in Azathoth's order, whether it is on, the variables it reads and its
@@ -54,8 +55,10 @@ step's JSON.
   lists the variants it could run on: each matching model at each effort
   asked that it takes, and no model that takes none. "Or always use one of
   them" offers only those. With none checked, `efforts` is left out.
-  Azathoth's matching names models, not variants, so the editor works the
-  variants out from each model's efforts, as candidate generation does.
+  Azathoth's matching names those variants, as candidate generation finds
+  them (its [ADR 0155](https://github.com/EldritchInc/azathoth/blob/main/docs/adrs/0155-matching-variants-summing-replay-and-resuming-its-mode.md)),
+  and the editor lists what it names, reading each as its model at its
+  effort.
 - **A step that asks a model has a Replay section.** Turned on, it keeps 9
   answers of its model's, scope `model`; it keeps from 0 to 999, and its
   model's answers or only its own. It says how often the step replays, "9
@@ -84,8 +87,9 @@ step's JSON.
     `ollama/...`, each with its efforts, its prices and whether the
     portfolio holds it, or how to turn them on;
   - what replay did in each workflow whose steps asked a model, from `GET
-    {instance}/replays`, which reads `runs.replays` for each workflow with
-    runs, each linked to its Replays tab.
+    {instance}/replays`, which is Azathoth's `runs.replay_summary` (its
+    ADR 0155): every kept run read once, unpriced answers counted apart,
+    and the totals. Each workflow links to its Replays tab.
 
 ## Consequences
 
@@ -95,8 +99,10 @@ step's JSON.
   back, and appear in the document exactly as Azathoth reads them.
 - A person editing a workflow's last step re-runs it with "Latest answers",
   and only that step asks its model.
-- The Setup page reads every workflow's runs each time it is opened. On a
-  large remote that may be slow, until Azathoth says the same in one call.
+- The Setup page asks Azathoth one call for what replay did, and Azathoth
+  reads every kept run once, so it stays quick on a large remote.
+- What the editor says a step would run on is what Azathoth's candidate
+  generation tries; the two cannot drift apart.
 - Remotes are served the three new endpoints as every other, so every page
   works on a remote too (ADR 0016).
 
@@ -107,12 +113,18 @@ step's JSON.
 Each would have been a short page. Setup gathers what a person sets up
 once to run models, and the per-workflow detail stays on the workflow.
 
-### Asking Azathoth for matching variants
+### Working the variants out in the editor
 
-Azathoth's `models.matching` returns models, and asks no effort of them.
-The editor could wait for it to return variants. Working them out from
-each model's efforts gives the same list now; when Azathoth returns
-variants, the editor reads them instead.
+Azathoth 1.7.0b1's `models.matching` returned models, so the editor first
+worked the variants out from each model's efforts. Every client would have
+repeated that, and could get it wrong as Azathoth's rule changes. Azathoth
+1.7.0b2 names the variants, and the editor reads them.
+
+### Summing replay in the editor
+
+The Setup page first asked for one workflow's report after another, each
+reading that workflow's runs, and left out workflows no longer configured.
+Azathoth's `runs.replay_summary` reads every run once and includes them.
 
 ### Offering replay on every step
 

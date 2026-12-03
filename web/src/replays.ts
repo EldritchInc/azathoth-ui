@@ -54,12 +54,12 @@ function withUnpriced(usd: number, unpriced: number): string {
 }
 
 /** Returns what a step's asked answers spent, and how many have no known cost. */
-export function spentOf(step: ReplayedStep): string {
+export function spentOf(step: Pick<ReplayedStep, "spent_usd" | "unpriced_asked">): string {
   return withUnpriced(step.spent_usd, step.unpriced_asked);
 }
 
 /** Returns what a step's replayed answers saved, and how many saved an unknown amount. */
-export function savedOf(step: ReplayedStep): string {
+export function savedOf(step: Pick<ReplayedStep, "saved_usd" | "unpriced_replayed">): string {
   return withUnpriced(step.saved_usd, step.unpriced_replayed);
 }
 

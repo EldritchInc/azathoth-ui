@@ -352,38 +352,16 @@ def workflow_replays(
 def instance_replays(
     request: Request,
 ) -> Response:
-    """`GET /api/replays`: what replay did in each workflow that has runs, in the list's order.
+    """`GET /api/replays`: what replay did in each workflow that has runs, then the totals.
 
-    Each names the workflow, how many of its configured and production runs
-    were read, how many of its steps asked a model, how many answers were
-    asked and replayed, and what they spent and saved (Azathoth's ADR 0153).
-    A workflow with no runs is left out. It holds no answer.
+    It is Azathoth's `runs.replay_summary` (its ADR 0155), which reads every
+    kept run once. Each workflow with a configured or production run names
+    its runs, the steps that asked a model, the answers asked and replayed,
+    and what they spent and saved, those of unknown cost counted apart. It
+    holds no answer.
     """
 
-    instance = instance_of(request)
-    found: list[dict[str, object]] = []
-
-    for workflow in instance.workflows.list():
-        report = instance.runs.replays(workflow.id)
-
-        if report.configured_runs + report.production_runs == 0:
-            continue
-
-        found.append(
-            {
-                "workflow_id": str(workflow.id),
-                "name": workflow.name,
-                "configured_runs": report.configured_runs,
-                "production_runs": report.production_runs,
-                "steps": len(report.steps),
-                "asked": sum(step.asked for step in report.steps),
-                "replayed": sum(step.replayed for step in report.steps),
-                "spent_usd": report.spent_usd,
-                "saved_usd": report.saved_usd,
-            }
-        )
-
-    return JSONResponse({"items": found})
+    return one(instance_of(request).runs.replay_summary())
 
 
 def get_run(

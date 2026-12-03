@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { ProviderStatus, WorkflowReplays } from "../api/types";
+import type { ProviderStatus, ReplaySummary, WorkflowReplaySummary } from "../api/types";
 import { remoteScope } from "../scope";
 import { LARGE_MODEL, LISTED_AT, SERVER, type Answers } from "../test/instances";
 import { ORIGIN_ANSWERS } from "../test/remotes";
@@ -44,7 +44,7 @@ const OLLAMA_MODEL = {
   command: "azathoth model show ollama/qwen3",
 };
 
-const ASKING: WorkflowReplays = {
+const ASKING: WorkflowReplaySummary = {
   workflow_id: "9d1f5a3e-7b2c-4e8d-a1f0-6c3b2e9d7a15",
   name: "label tickets",
   configured_runs: 12,
@@ -53,8 +53,19 @@ const ASKING: WorkflowReplays = {
   asked: 14,
   replayed: 38,
   spent_usd: 0.0042,
+  unpriced_asked: 0,
   saved_usd: 0.0189,
+  unpriced_replayed: 2,
 };
+
+/** Azathoth's summary of the workflows given, its totals summed from them. */
+function summary(...workflows: WorkflowReplaySummary[]): ReplaySummary {
+  return {
+    workflows,
+    spent_usd: workflows.reduce((total, each) => total + each.spent_usd, 0),
+    saved_usd: workflows.reduce((total, each) => total + each.saved_usd, 0),
+  };
+}
 
 const ANSWERS: Answers = {
   ...SERVER,
@@ -62,12 +73,17 @@ const ANSWERS: Answers = {
   "/api/models": [200, { items: [LARGE_MODEL, OLLAMA_MODEL], listed_at: LISTED_AT }],
   "/api/replays": [
     200,
-    {
-      items: [
-        ASKING,
-        { ...ASKING, workflow_id: "w2", name: "count words", steps: 0, asked: 0, replayed: 0 },
-      ],
-    },
+    summary(ASKING, {
+      ...ASKING,
+      workflow_id: "w2",
+      name: "count words",
+      steps: 0,
+      asked: 0,
+      replayed: 0,
+      spent_usd: 0,
+      saved_usd: 0,
+      unpriced_replayed: 0,
+    }),
   ],
 };
 
@@ -134,7 +150,7 @@ describe("SetupPage", () => {
 
     expect(workflow).toHaveAttribute("href", `/workflows/${ASKING.workflow_id}/replays`);
     expect(within(replay).getAllByRole("row")[1]).toHaveTextContent(
-      "label tickets12 configured, 40 production1438 (73%)$0.004200$0.018900",
+      "label tickets12 configured, 40 production1438 (73%)$0.004200$0.018900 (2 unpriced)",
     );
     expect(within(replay).queryByText("count words")).toBeNull();
     expect(within(replay).getByRole("list", { name: "Replay totals" })).toHaveTextContent(
@@ -142,8 +158,29 @@ describe("SetupPage", () => {
     );
   });
 
+  it("totals what Azathoth totals, and counts asked answers of unknown cost apart", async () => {
+    renderAt(<SetupPage />, {
+      answers: {
+        ...ANSWERS,
+        "/api/replays": [
+          200,
+          { ...summary({ ...ASKING, unpriced_asked: 3 }), spent_usd: 0.5, saved_usd: 0.25 },
+        ],
+      },
+    });
+
+    const replay = section("Replay");
+
+    await within(replay).findByRole("link", { name: "label tickets" });
+
+    expect(within(replay).getAllByRole("row")[1]).toHaveTextContent("$0.004200 (3 unpriced)");
+    expect(within(replay).getByRole("list", { name: "Replay totals" })).toHaveTextContent(
+      "Spent$0.500000Saved$0.250000",
+    );
+  });
+
   it("says when no workflow's steps have asked a model", async () => {
-    renderAt(<SetupPage />, { answers: { ...ANSWERS, "/api/replays": [200, { items: [] }] } });
+    renderAt(<SetupPage />, { answers: { ...ANSWERS, "/api/replays": [200, summary()] } });
 
     expect(
       await screen.findByText(/No workflow's steps have asked a model in its runs yet/),
@@ -157,7 +194,7 @@ describe("SetupPage", () => {
         ...ORIGIN_ANSWERS,
         "/api/remotes/origin/providers": [200, { items: PROVIDERS.slice(0, 1) }],
         "/api/remotes/origin/models": [200, { items: [OLLAMA_MODEL], listed_at: LISTED_AT }],
-        "/api/remotes/origin/replays": [200, { items: [ASKING] }],
+        "/api/remotes/origin/replays": [200, summary(ASKING)],
       },
     });
 
