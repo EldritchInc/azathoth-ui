@@ -63,6 +63,9 @@ def test_the_azathoth_1_7_release_says_what_it_adds_and_records_it() -> None:
         "Turning it off removes `replay`",
         "Replays tab",
         "A Setup page in the rail",
+        "as Azathoth's matching names them",
+        "Azathoth's `runs.replay_summary`, reading every kept run once",
+        "builds on its latest pre-release, 1.7.0b2",
     ):
         assert words in entry, words
     assert (

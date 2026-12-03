@@ -6,8 +6,8 @@ The first pre-release of the editor for Azathoth 1.7, which reaches many
 more model providers, asks a model for an effort, and replays a step's
 recorded answers.
 
-- The editor needs Azathoth 1.7, and builds on its first pre-release,
-  1.7.0b1: `make install` and CI name it, so pip takes Azathoth's
+- The editor needs Azathoth 1.7, and builds on its latest pre-release,
+  1.7.0b2: `make install` and CI name it, so pip takes Azathoth's
   pre-releases and no other package's.
 - `GET {instance}/providers` lists every provider Azathoth knows, whether
   the instance reaches it, the names of the variables that turn it on and
@@ -26,9 +26,9 @@ recorded answers.
 - A step chosen by its needs may ask for efforts, as "Minimal", "Low",
   "Medium" and "High" under its needs. It then runs on a matching model at
   each effort asked that the model takes, and never on one that takes
-  none: the step lists those variants, "Acme Large, low effort", and "Or
-  always use one of them" offers only them. Unchecking every effort
-  removes `efforts` from the step
+  none: the step lists those variants, "Acme Large, low effort", as
+  Azathoth's matching names them, and "Or always use one of them" offers
+  only them. Unchecking every effort removes `efforts` from the step
   ([ADR 0021](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0021-providers-efforts-and-replay-in-the-editor.md)).
 - A step that asks a model may replay its recorded answers (Azathoth's ADR
   0153): its Replay section keeps from 0 to 999 answers, its model's or
@@ -48,7 +48,9 @@ recorded answers.
   and `ollama/...`, with their efforts, prices and whether the portfolio
   holds them, or says how to turn them on. It says what replay did in
   each workflow whose steps asked a model, from `GET {instance}/replays`,
-  linking to its Replays tab
+  which is Azathoth's `runs.replay_summary`, reading every kept run once.
+  Each workflow links to its Replays tab, and answers of unknown cost are
+  counted apart
   ([ADR 0021](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0021-providers-efforts-and-replay-in-the-editor.md)).
 - The release workflow installs the wheel it checks with Azathoth's
   pre-release named, as `make install` and CI do, while the editor builds

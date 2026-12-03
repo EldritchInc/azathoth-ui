@@ -92,7 +92,7 @@ The table names each at the editor's own instance.
 | `POST /api/workflows/readiness?sensitivity=` | Whether each step of a workflow document could run here now, asking the providers; with a label, for input so labelled |
 | `GET /api/workflows/{id}/runs?limit=` | A workflow's kept runs, newest first |
 | `GET /api/workflows/{id}/replays` | How each of its steps that asks a model was answered across its configured and production runs, asked or replayed, what that spent and saved, and how often its model agreed with itself; never an answer ([ADR 0021](0021-providers-efforts-and-replay-in-the-editor.md)) |
-| `GET /api/replays` | The same, summed, for each workflow with runs, in the list's order |
+| `GET /api/replays` | Azathoth's replay summary: for each workflow with a configured or production run, its runs, the steps that asked a model, the answers asked and replayed, and what they spent and saved, unpriced ones counted apart; then the totals. Every kept run is read once ([ADR 0021](0021-providers-efforts-and-replay-in-the-editor.md)) |
 | `GET /api/runs/{run_id}` | One kept run, with its input, its result, its steps and its latest judgment |
 | `GET /api/runs/{run_id}/feedback` | Every judgment of a run, newest first ([ADR 0012](0012-judges-and-a-runs-evidence-in-the-editor.md)) |
 | `POST /api/runs/{run_id}/feedback` | Records one judgment, from `{"disposition", "reason", "corrected_output"}`, the last two optional; any other field is refused: 201 |
