@@ -29,7 +29,7 @@ import {
   isJudgeSummary,
   isProviderStatus,
   isReplayReport,
-  isWorkflowReplays,
+  isReplaySummary,
   isRunChildSummary,
   isRunFeedback,
   importOf,
@@ -96,7 +96,7 @@ import {
   type ProviderStatus,
   type ReplayMode,
   type ReplayReport,
-  type WorkflowReplays,
+  type ReplaySummary,
   type JudgeSummary,
   type RunChildSummary,
   type RunFeedback,
@@ -1287,11 +1287,11 @@ export function fetchReplays(
 }
 
 /**
- * Returns what replay did in each workflow of the instance that has runs:
- * `GET {base}/replays` (Azathoth's ADR 0153).
+ * Returns what replay did in each workflow of the instance that has runs,
+ * and the totals: `GET {base}/replays` (Azathoth's ADR 0155).
  */
-export function fetchInstanceReplays(options: RequestOptions = {}): Promise<WorkflowReplays[]> {
-  return fetchItems(at(options, "/replays"), isWorkflowReplays, options);
+export function fetchInstanceReplays(options: RequestOptions = {}): Promise<ReplaySummary> {
+  return oneOf("/replays", isReplaySummary, options);
 }
 
 /**

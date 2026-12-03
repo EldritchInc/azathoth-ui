@@ -129,7 +129,7 @@ import type {
   InterruptedRun,
   ProviderStatus,
   ReplayReport,
-  WorkflowReplays,
+  ReplaySummary,
   InvocationDetail,
   InvocationSummary,
   JudgeSummary,
@@ -1058,11 +1058,11 @@ export function useReplays(workflowId: string): UseQueryResult<ReplayReport, Api
   });
 }
 
-/** Returns what replay did in each workflow of the instance that has runs. */
-export function useInstanceReplays(): UseQueryResult<WorkflowReplays[], ApiFailure> {
+/** Returns what replay did in each workflow of the instance that has runs, and the totals. */
+export function useInstanceReplays(): UseQueryResult<ReplaySummary, ApiFailure> {
   const scope = useScope();
 
-  return useQuery<WorkflowReplays[], ApiFailure>({
+  return useQuery<ReplaySummary, ApiFailure>({
     queryKey: scoped(scope, queryKeys.instanceReplays),
     queryFn: ({ signal }) => fetchInstanceReplays({ signal, base: scope.api }),
   });

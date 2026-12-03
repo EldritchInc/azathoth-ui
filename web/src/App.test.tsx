@@ -71,7 +71,7 @@ describe("App", () => {
       answers: {
         ...SERVER,
         "/api/providers": [200, { items: [] }],
-        "/api/replays": [200, { items: [] }],
+        "/api/replays": [200, { workflows: [], spent_usd: 0, saved_usd: 0 }],
       },
     });
     const setup = within(screen.getByRole("navigation", { name: "Editor" })).getByRole("link", {

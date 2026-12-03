@@ -416,15 +416,19 @@ def test_a_workflows_replays_are_read_from_its_runs(
     )
 
 
-def test_an_instances_replays_name_each_workflow_with_runs(
+def test_an_instances_replays_are_azathoths_summary(
     client: TestClient,
 ) -> None:
-    assert client.get("/api/replays").json() == {"items": []}
+    assert client.get("/api/replays").json() == {
+        "workflows": [],
+        "spent_usd": 0.0,
+        "saved_usd": 0.0,
+    }
 
     finished(client, started(client, {"workflow_id": WORKFLOW_ID, "input": "one two"}))
 
     assert client.get("/api/replays").json() == {
-        "items": [
+        "workflows": [
             {
                 "workflow_id": WORKFLOW_ID,
                 "name": "count",
@@ -434,9 +438,13 @@ def test_an_instances_replays_name_each_workflow_with_runs(
                 "asked": 0,
                 "replayed": 0,
                 "spent_usd": 0.0,
+                "unpriced_asked": 0,
                 "saved_usd": 0.0,
+                "unpriced_replayed": 0,
             }
-        ]
+        ],
+        "spent_usd": 0.0,
+        "saved_usd": 0.0,
     }
 
 
