@@ -79,7 +79,10 @@ describe("StepsGraph", () => {
 
     expect(mapper).toHaveTextContent("Tool · map_workflow");
     expect(call).toHaveAttribute("data-kind", "call");
-    expect(call).toHaveAttribute("title", "up to 10 items, 6 at a time, 60 s each, 90 s in all");
+    expect(call).toHaveAttribute(
+      "title",
+      "up to 10 items, 6 at a time, 60 s each, 90 s in all, each in its own process",
+    );
     expect(within(mapper).queryByText(/^settings = /)).toBeNull();
     expect(within(mapper).getByText("results")).toHaveAttribute("data-kind", "result");
   });

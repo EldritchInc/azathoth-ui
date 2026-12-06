@@ -9,6 +9,7 @@
  */
 
 import { isSensitivity, type Sensitivity } from "./api/types";
+import { isIsolated } from "./isolation";
 
 type Record_ = Readonly<Record<string, unknown>>;
 
@@ -179,13 +180,19 @@ const SETTING_WORDS: readonly (readonly [string, (value: number) => string])[] =
   ["budget_seconds", (value) => `${String(value)} s in all`],
 ];
 
+/** What a step naming the process runtime says of where each child runs (ADR 0022). */
+export const ISOLATED_WORDS = "each in its own process";
+
 /**
  * Returns the workflows a step runs: each `workflow_id` in a constant it is
  * given, as `map_workflow`, `loop_workflow` and `run_workflow` name their
- * child, with the settings beside it in words.
+ * child, with the settings beside it in words. A step that names the process
+ * runtime gives each child a process of its own, and says so last.
  */
 function callsOf(step: Record_): CallView[] {
   const calls: CallView[] = [];
+  const runtime = text(record(record(step.specification)?.requirement)?.runtime);
+  const where = isIsolated(runtime) ? [ISOLATED_WORDS] : [];
   const visit = (input: string, value: unknown): void => {
     if (Array.isArray(value)) {
       value.forEach((item) => {
@@ -206,11 +213,14 @@ function callsOf(step: Record_): CallView[] {
       calls.push({
         workflow,
         input,
-        settings: SETTING_WORDS.flatMap(([key, words]) => {
-          const setting = wholeNumber(fields[key]);
+        settings: [
+          ...SETTING_WORDS.flatMap(([key, words]) => {
+            const setting = wholeNumber(fields[key]);
 
-          return setting === null ? [] : [words(setting)];
-        }),
+            return setting === null ? [] : [words(setting)];
+          }),
+          ...where,
+        ],
       });
     }
     Object.values(fields).forEach((field) => {

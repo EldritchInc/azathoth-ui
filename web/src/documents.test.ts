@@ -5,11 +5,13 @@ import {
   describeBenchmark,
   describeTool,
   describeWorkflow,
+  ISOLATED_WORDS,
   layers,
   middleEllipsis,
   preview,
   whole,
 } from "./documents";
+import { asList, asObject } from "./editing";
 import {
   BENCHMARK_DOCUMENT,
   CHILD_ID,
@@ -30,10 +32,40 @@ describe("describeWorkflow", () => {
       {
         workflow: CHILD_ID,
         input: "settings",
-        settings: ["up to 10 items", "6 at a time", "60 s each", "90 s in all"],
+        settings: [
+          "up to 10 items",
+          "6 at a time",
+          "60 s each",
+          "90 s in all",
+          "each in its own process",
+        ],
       },
     ]);
     expect(view.steps.every((step) => step.calls.length === 0)).toBe(true);
+  });
+
+  it("says a child gets its own process only when the step names the process runtime", () => {
+    const named = (runtime: string | null) =>
+      describeWorkflow({
+        ...MAPPING_DOCUMENT,
+        steps: asList(MAPPING_DOCUMENT.steps).map((step) => {
+          const fields = asObject(step);
+          const specification = asObject(fields.specification);
+
+          return {
+            ...fields,
+            specification: {
+              ...specification,
+              requirement: { ...asObject(specification.requirement), runtime },
+            },
+          };
+        }),
+      }).steps[0]?.calls[0]?.settings;
+
+    expect(named("process")?.at(-1)).toBe(ISOLATED_WORDS);
+    expect(named(null)).not.toContain(ISOLATED_WORDS);
+    expect(named("workflow")).not.toContain(ISOLATED_WORDS);
+    expect(ISOLATED_WORDS).toBe("each in its own process");
   });
 
   it("knows the workflow by the ID its metadata gives", () => {
