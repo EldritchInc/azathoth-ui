@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -13,10 +13,10 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../editing";
-import type { ModelSummary } from "../api/types";
+import type { ComponentDetail, ModelSummary, ToolSummary } from "../api/types";
 import type { Problem } from "../problems";
 import { uuid, VALID_DOCUMENT } from "../test/documents";
-import { answering, LARGE_MODEL, LISTED_AT, SERVER, serving, urlOf } from "../test/instances";
+import { answering, LARGE_MODEL, LISTED_AT, SERVER, serving, TOOL, urlOf } from "../test/instances";
 import { renderAt } from "../test/render";
 import { problemsByStep, type Composing } from "./composing";
 import { StepForm } from "./StepForm";
@@ -552,6 +552,217 @@ describe("StepForm for a tool step", () => {
     expect(screen.queryByText("Your instance has no tool of this name.")).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Its name" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Asks" })).toBeNull();
+  });
+});
+
+// Where a composition tool's children run (ADR 0022)
+
+const ISOLATION = "Run each child in its own process";
+
+/** Returns a version of `run_workflow`, which may run its children in process. */
+function runWorkflow(version: string): ToolSummary {
+  return {
+    ...TOOL,
+    id: "c1000000-0000-4000-8000-000000000001",
+    name: "run_workflow",
+    version,
+    implementation_count: 2,
+    test_case_count: 0,
+    command: `azathoth tool show c1000000-0000-4000-8000-000000000001 --version ${version}`,
+  };
+}
+
+/** Returns a tool version's detail, its implementations on the given runtimes. */
+function detailOf(tool: ToolSummary, runtimes: readonly string[]): ComponentDetail {
+  return {
+    ...tool,
+    latest_number: 1,
+    document: {
+      definition: { id: tool.id, name: tool.name, version: tool.version },
+      implementations: runtimes.map((runtime) => ({ runtime })),
+      test_cases: [],
+    },
+  };
+}
+
+/** Returns where the editor's server serves one tool version's detail. */
+function detailPathOf(tool: ToolSummary): string {
+  return `/api/tools/${tool.id}/versions/${tool.version}`;
+}
+
+/**
+ * A server whose instance holds these tool versions, each serving its detail
+ * with the given runtimes, or refusing it when given none. Every path asked
+ * for is recorded.
+ */
+function toolServer(
+  versions: readonly (readonly [ToolSummary, readonly string[] | null])[],
+  asked: string[] = [],
+): typeof fetch {
+  const answers: Record<string, readonly [number, unknown]> = {
+    ...SERVER,
+    "/api/tools": [200, { items: [TOOL, ...versions.map(([tool]) => tool)] }],
+  };
+
+  for (const [tool, runtimes] of versions) {
+    answers[detailPathOf(tool)] =
+      runtimes === null
+        ? [500, { error: { code: "internal", message: "The tool could not be read." } }]
+        : [200, detailOf(tool, runtimes)];
+  }
+
+  const answer = serving(answers);
+
+  return (input, init) => {
+    asked.push(urlOf(input).pathname);
+
+    return answer(input, init);
+  };
+}
+
+/** Returns the document with the tool step running a tool at a version and runtime. */
+function runningTool(name: string, version: string | null, runtime: string | null): JsonObject {
+  return {
+    ...VALID_DOCUMENT,
+    steps: stepsOf(VALID_DOCUMENT).map((each) =>
+      each.id === SELECT
+        ? { ...each, specification: { requirement: { name, version, runtime } } }
+        : each,
+    ),
+  };
+}
+
+/** The runtime the tool step names. */
+function runtimeOf(step: JsonObject): JsonValue | undefined {
+  return asObject(asObject(step.specification).requirement).runtime;
+}
+
+describe("StepForm for a tool that can run its children in process", () => {
+  const BOTH = ["process", "workflow"];
+
+  it("asks whether each child gets its own process, in place of the runtime", async () => {
+    open(
+      SELECT,
+      runningTool("run_workflow", "1.0.0", null),
+      [],
+      toolServer([[runWorkflow("1.0.0"), BOTH]]),
+    );
+
+    const isolation = await screen.findByRole("checkbox", { name: ISOLATION });
+
+    expect(isolation).not.toBeChecked();
+    expect(screen.queryByRole("textbox", { name: "Runtime" })).toBeNull();
+    expect(
+      screen.getByText(
+        "A child in its own process can't take this workflow down with it, but it starts " +
+          "slower and reaches only what its tool grants it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names the process runtime when checked, and no runtime when cleared", async () => {
+    const { step, groups } = open(
+      SELECT,
+      runningTool("run_workflow", "1.0.0", "process"),
+      [],
+      toolServer([[runWorkflow("1.0.0"), BOTH]]),
+    );
+
+    const isolation = await screen.findByRole("checkbox", { name: ISOLATION });
+
+    expect(isolation).toBeChecked();
+
+    fireEvent.click(isolation);
+
+    expect(runtimeOf(step())).toBeNull();
+    expect(isolation).not.toBeChecked();
+
+    fireEvent.click(isolation);
+
+    expect(runtimeOf(step())).toBe("process");
+    expect(groups).toEqual([`${SELECT}.runtime`, `${SELECT}.runtime`]);
+  });
+
+  it("shows a step naming the in-process runtime cleared, and clears it to none", async () => {
+    const { step } = open(
+      SELECT,
+      runningTool("run_workflow", "1.0.0", "workflow"),
+      [],
+      toolServer([[runWorkflow("1.0.0"), BOTH]]),
+    );
+
+    const isolation = await screen.findByRole("checkbox", { name: ISOLATION });
+
+    expect(isolation).not.toBeChecked();
+
+    fireEvent.click(isolation);
+
+    expect(runtimeOf(step())).toBe("process");
+
+    fireEvent.click(isolation);
+
+    expect(runtimeOf(step())).toBeNull();
+  });
+
+  it("asks by the latest version when the step names none", async () => {
+    const asked: string[] = [];
+
+    open(
+      SELECT,
+      runningTool("run_workflow", null, null),
+      [],
+      toolServer(
+        [
+          [runWorkflow("1.9.0"), ["process"]],
+          [runWorkflow("1.10.0"), BOTH],
+        ],
+        asked,
+      ),
+    );
+
+    expect(await screen.findByRole("checkbox", { name: ISOLATION })).not.toBeChecked();
+    expect(asked).toContain(detailPathOf(runWorkflow("1.10.0")));
+    expect(asked).not.toContain(detailPathOf(runWorkflow("1.9.0")));
+  });
+
+  it("keeps the runtime for a tool with one way to run", async () => {
+    const asked: string[] = [];
+    const tool = runWorkflow("1.0.0");
+
+    open(
+      SELECT,
+      runningTool("run_workflow", "1.0.0", "process"),
+      [],
+      toolServer([[tool, ["process"]]], asked),
+    );
+
+    await waitFor(() => {
+      expect(asked).toContain(detailPathOf(tool));
+    });
+
+    expect(await screen.findByRole("textbox", { name: "Runtime" })).toHaveValue("process");
+    expect(screen.queryByRole("checkbox", { name: ISOLATION })).toBeNull();
+  });
+
+  it("keeps the runtime when the tool's detail cannot be read", async () => {
+    const asked: string[] = [];
+    const tool = runWorkflow("1.0.0");
+
+    open(SELECT, runningTool("run_workflow", "1.0.0", null), [], toolServer([[tool, null]], asked));
+
+    await waitFor(() => {
+      expect(asked).toContain(detailPathOf(tool));
+    });
+
+    expect(screen.getByRole("textbox", { name: "Runtime" })).toHaveValue("");
+    expect(screen.queryByRole("checkbox", { name: ISOLATION })).toBeNull();
+  });
+
+  it("asks nothing for a tool the instance does not have", () => {
+    open(SELECT, runningTool("map_workflow", null, null), [], toolServer([]));
+
+    expect(screen.getByRole("textbox", { name: "Runtime" })).toHaveValue("");
+    expect(screen.queryByRole("checkbox", { name: ISOLATION })).toBeNull();
   });
 });
 
