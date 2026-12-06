@@ -83,7 +83,9 @@ describe("WorkflowSteps", () => {
       "href",
       `/workflows/${CHILD_ID}`,
     );
-    expect(inspector).toHaveTextContent("up to 10 items, 6 at a time, 60 s each, 90 s in all");
+    expect(inspector).toHaveTextContent(
+      "up to 10 items, 6 at a time, 60 s each, 90 s in all, each in its own process",
+    );
     expect(within(inspector).queryByRole("heading", { name: "Constants" })).toBeNull();
     expect(
       JSON.parse(

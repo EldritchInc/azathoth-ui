@@ -28,3 +28,4 @@ the editor follows them, and the one it rests on is
 | [0019](0019-finding-the-way-among-many-workflows.md) | Finding the Way Among Many Workflows | Accepted |
 | [0020](0020-seeing-inside-a-step.md) | Seeing Inside a Step | Accepted |
 | [0021](0021-providers-efforts-and-replay-in-the-editor.md) | Providers, Efforts and Replay in the Editor | Accepted |
+| [0022](0022-where-a-steps-child-workflows-run.md) | Where a Step's Child Workflows Run | Accepted |

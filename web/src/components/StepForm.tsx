@@ -61,6 +61,13 @@ import {
   type Choice,
 } from "../forms";
 import type { ModelSummary } from "../api/types";
+import {
+  chosenToolVersion,
+  isIsolated,
+  ISOLATED_RUNTIME,
+  offersIsolation,
+  runtimesOf,
+} from "../isolation";
 import { titleOf } from "../problems";
 import {
   EFFORTS,
@@ -71,7 +78,7 @@ import {
   variantOf,
   variantsOf,
 } from "../models";
-import { useList, useMatching, useModels } from "../queries";
+import { useDetail, useList, useMatching, useModels } from "../queries";
 import { filterFor, meets, needsOf, variantOfSummary, type Variant } from "../selection";
 import { useDebounced } from "../useDebounced";
 import { InstanceLink } from "./InstanceLink";
@@ -937,6 +944,17 @@ function Tool({ editing }: { readonly editing: Editing }) {
   const known = tools.data ?? [];
   const knownNames = [...new Set(known.map((tool) => tool.name))];
   const knownVersions = known.filter((tool) => tool.name === name).map((tool) => tool.version);
+  const chosen = chosenToolVersion(known, name, version);
+  const detail = useDetail(
+    "tools",
+    { id: chosen?.id ?? "", version: chosen?.version ?? "" },
+    null,
+    { enabled: chosen !== undefined },
+  );
+  const choosesIsolation =
+    chosen !== undefined &&
+    detail.isSuccess &&
+    offersIsolation(runtimesOf(detail.data.document as JsonObject));
 
   const set = (
     next: {
@@ -996,23 +1014,43 @@ function Tool({ editing }: { readonly editing: Editing }) {
             />
           )}
         </Field>
-        <Field label="Runtime">
-          {(field) => (
+        {choosesIsolation ? null : (
+          <Field label="Runtime">
+            {(field) => (
+              <input
+                id={field}
+                className={styles.input}
+                placeholder="Any"
+                value={runtime ?? ""}
+                onChange={(event) => {
+                  set(
+                    { runtime: event.target.value === "" ? null : event.target.value },
+                    `${id}.runtime`,
+                  );
+                }}
+              />
+            )}
+          </Field>
+        )}
+      </div>
+      {choosesIsolation ? (
+        <>
+          <label className={styles.check}>
             <input
-              id={field}
-              className={styles.input}
-              placeholder="Any"
-              value={runtime ?? ""}
+              type="checkbox"
+              checked={isIsolated(runtime)}
               onChange={(event) => {
-                set(
-                  { runtime: event.target.value === "" ? null : event.target.value },
-                  `${id}.runtime`,
-                );
+                set({ runtime: event.target.checked ? ISOLATED_RUNTIME : null }, `${id}.runtime`);
               }}
             />
-          )}
-        </Field>
-      </div>
+            Run each child in its own process
+          </label>
+          <span className={styles.hint}>
+            A child in its own process can&apos;t take this workflow down with it, but it starts
+            slower and reaches only what its tool grants it.
+          </span>
+        </>
+      ) : null}
       <datalist id={versions}>
         {knownVersions.map((each) => (
           <option key={each} value={each} />

@@ -165,6 +165,15 @@ the step, read-only, its own steps opening in turn three workflows deep. A
 step's details never run off their panel: a long constant shows in short
 and unfolds to the whole of it
 ([ADR 0020](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0020-seeing-inside-a-step.md)).
+A step whose tool can run its children in its own process or each in a
+process of its own, as Azathoth 1.8's `run_workflow`, `loop_workflow` and
+`map_workflow` can, asks "Run each child in its own process". Cleared, the
+default, the step names no runtime and its children run in process, quick
+to start and reaching every provider; checked, it names `process`, and
+each child is kept apart, so one that fails badly can't take the workflow
+down with it. A step that keeps them apart says so after its call's
+settings, "each in its own process"
+([ADR 0022](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0022-where-a-steps-child-workflows-run.md)).
 Setup names every provider Azathoth knows, whether it is on, the variables
 it reads, never what they hold, and its guide; it lists the models served
 from your own hardware, `local/...` and `ollama/...`, with their efforts and
