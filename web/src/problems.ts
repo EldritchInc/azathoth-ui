@@ -7,10 +7,22 @@
  * editor only words it. Where Azathoth names a field, the editor names it as
  * the editor does, a step's input or output by its name, and says a few of
  * the commonest refusals in plain words; anything else is in Azathoth's own.
+ * A step Azathoth names by its id is named by its title, and a problem about
+ * the whole workflow that names a step is attached to the first it names,
+ * as a refusal of two steps that must run on models of their own is
+ * (Azathoth's ADR 0171).
  */
 
 import type { DocumentProblem, WorkflowCheck } from "./api/types";
-import { asList, asObject, asText, stepsOf, type JsonObject, type JsonValue } from "./editing";
+import {
+  asList,
+  asObject,
+  asText,
+  idOf,
+  stepsOf,
+  type JsonObject,
+  type JsonValue,
+} from "./editing";
 
 /** One thing wrong with a document, and the step it is about, if any. */
 export interface Problem {
@@ -123,24 +135,51 @@ export function fieldName(location: readonly (string | number)[], document: Json
   return !inStep && location[0] === "metadata" ? `the workflow’s ${field}` : field;
 }
 
+/** A step Azathoth names by its id, as "step <id>" or "Workflow step <id>". */
+const NAMED_STEP = /\bstep ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/giu;
+
+/** Returns the steps of the document a message names by id, in the order it names them. */
+export function stepsNamed(message: string, document: JsonObject): string[] {
+  const ids = new Set(stepsOf(document).map(idOf));
+
+  return [...message.matchAll(NAMED_STEP)]
+    .map((match) => match[1] ?? "")
+    .filter((id) => ids.has(id));
+}
+
+/** Returns a message with each step of the document it names by id named by its title. */
+export function withStepTitles(message: string, document: JsonObject): string {
+  const steps = stepsOf(document);
+
+  return message.replace(NAMED_STEP, (whole: string, id: string) => {
+    const step = steps.find((each) => idOf(each) === id);
+
+    return step === undefined ? whole : `${whole.slice(0, -id.length)}“${titleOf(step)}”`;
+  });
+}
+
 /** Returns one of Azathoth's problems in words, with the field it is about. */
 export function worded(problem: DocumentProblem, document: JsonObject): string {
   const field = fieldName(problem.location, document);
-  const plain = PLAIN.find(([pattern]) => pattern.test(problem.message))?.[1];
+  const message = withStepTitles(problem.message, document);
+  const plain = PLAIN.find(([pattern]) => pattern.test(message))?.[1];
 
   if (field === "") {
-    return plain === undefined ? problem.message : `It ${plain}.`;
+    return plain === undefined ? message : `It ${plain}.`;
   }
   if (plain === undefined) {
-    return `${capitalized(field)}: ${problem.message}`;
+    return `${capitalized(field)}: ${message}`;
   }
   return `${capitalized(field)} ${plain}.`;
 }
 
-/** Returns what Azathoth says is wrong with a document, each in words, with its step. */
+/**
+ * Returns what Azathoth says is wrong with a document, each in words, with
+ * its step: the step it is in, or else the first step it names.
+ */
 export function problemsOf(check: WorkflowCheck, document: JsonObject): Problem[] {
   return check.problems.map((problem) => ({
-    step: problem.step_id,
+    step: problem.step_id ?? stepsNamed(problem.message, document)[0] ?? null,
     message: worded(problem, document),
   }));
 }

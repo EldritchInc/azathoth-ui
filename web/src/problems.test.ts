@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { DocumentProblem } from "./api/types";
-import { stepsOf } from "./editing";
-import { fieldName, problemsOf, titleOf, worded } from "./problems";
+import { addStep, setStepName, stepsOf } from "./editing";
+import { fieldName, problemsOf, stepsNamed, titleOf, withStepTitles, worded } from "./problems";
 import { uuid, VALID_DOCUMENT } from "./test/documents";
 
 const DOCUMENT = VALID_DOCUMENT;
@@ -133,5 +133,59 @@ describe("titleOf", () => {
     expect(titleOf(summarize ?? {})).toBe("Summarize");
     expect(titleOf({})).toBe("an unnamed step");
     expect(titleOf({ specification: { metadata: { name: " " } } })).toBe("an unnamed step");
+  });
+});
+
+describe("steps named by id", () => {
+  const CHECK = uuid(13);
+  const MISSING = uuid(99);
+  const CHECKING = setStepName(addStep(DOCUMENT, "prompt", { step: CHECK }), CHECK, "Check");
+  const COLLIDING = `Workflow step ${CHECK} must run on a model other than step ${SUMMARIZE}'s, but both name provider-a/writer.`;
+
+  it("finds the steps a message names by id, in order, and only the document's", () => {
+    expect(stepsNamed(COLLIDING, CHECKING)).toEqual([CHECK, SUMMARIZE]);
+    expect(stepsNamed(`Workflow step ${MISSING} is unknown.`, CHECKING)).toEqual([]);
+  });
+
+  it("names each step by its title, and leaves an id the document lacks", () => {
+    expect(withStepTitles(COLLIDING, CHECKING)).toBe(
+      "Workflow step “Check” must run on a model other than step “Summarize”'s, but both name provider-a/writer.",
+    );
+    expect(
+      withStepTitles(
+        `Workflow step ${CHECK} must run on a model other than step ${MISSING}'s, which the workflow does not have.`,
+        CHECKING,
+      ),
+    ).toBe(
+      `Workflow step “Check” must run on a model other than step ${MISSING}'s, which the workflow does not have.`,
+    );
+  });
+
+  it("attaches a whole workflow's problem to the first step it names", () => {
+    expect(
+      problemsOf(
+        {
+          valid: false,
+          problems: [
+            problem(COLLIDING, []),
+            problem(
+              `Workflow step ${CHECK} cannot run on a model other than its own.`,
+              ["steps", 2],
+              CHECK,
+            ),
+            problem("A workflow needs a result to be imported.", ["result"]),
+          ],
+        },
+        CHECKING,
+      ),
+    ).toEqual([
+      {
+        step: CHECK,
+        message:
+          "Workflow step “Check” must run on a model other than step “Summarize”'s, but both name provider-a/writer.",
+      },
+      { step: CHECK, message: "Workflow step “Check” cannot run on a model other than its own." },
+      { step: null, message: "Result: A workflow needs a result to be imported." },
+    ]);
   });
 });

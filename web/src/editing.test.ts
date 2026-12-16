@@ -7,6 +7,7 @@ import {
   addInput,
   addOutput,
   addStep,
+  asksModel,
   asList,
   bumped,
   canConnect,
@@ -15,8 +16,11 @@ import {
   DEFAULT_RETRY,
   disconnect,
   disconnectInput,
+  distinctFromOf,
+  distinctSteps,
   isObject,
   isUuid,
+  namingSteps,
   newWorkflow,
   removeCondition,
   removeDependency,
@@ -27,6 +31,7 @@ import {
   replaceStep,
   renameOutput,
   setCondition,
+  setDistinctFrom,
   setFailurePolicy,
   setInputSource,
   setMessage,
@@ -770,5 +775,63 @@ describe("isUuid", () => {
     expect(isUuid("nope")).toBe(false);
     expect(isUuid(7)).toBe(false);
     expect(isUuid(undefined)).toBe(false);
+  });
+});
+
+describe("distinct models", () => {
+  const CHECK = uuid(13);
+  const SECOND_CHECK = uuid(14);
+  const CHECKING = addStep(addStep(DOCUMENT, "prompt", { step: CHECK }, [SUMMARIZE]), "prompt", {
+    step: SECOND_CHECK,
+  });
+
+  it("knows a step that asks a model from one that runs a tool", () => {
+    expect(asksModel(step(DOCUMENT, SUMMARIZE))).toBe(true);
+    expect(asksModel(step(DOCUMENT, PICK))).toBe(false);
+  });
+
+  it("names the steps a step must differ from, and holds it both ways", () => {
+    const checked = setDistinctFrom(setDistinctFrom(CHECKING, CHECK, [SUMMARIZE]), SECOND_CHECK, [
+      SUMMARIZE,
+      CHECK,
+    ]);
+
+    expect(step(checked, CHECK).distinct_from).toEqual([SUMMARIZE]);
+    expect(distinctFromOf(step(checked, SECOND_CHECK))).toEqual([SUMMARIZE, CHECK]);
+    expect(distinctSteps(checked, SUMMARIZE)).toEqual([CHECK, SECOND_CHECK]);
+    expect(distinctSteps(checked, CHECK)).toEqual([SUMMARIZE, SECOND_CHECK]);
+    expect(distinctSteps(checked, PICK)).toEqual([]);
+    expect(namingSteps(checked, SUMMARIZE)).toEqual([CHECK, SECOND_CHECK]);
+    expect(namingSteps(checked, SECOND_CHECK)).toEqual([]);
+  });
+
+  it("names each step once and never the step itself", () => {
+    const checked = setDistinctFrom(CHECKING, CHECK, [SUMMARIZE, CHECK, SUMMARIZE]);
+
+    expect(step(checked, CHECK).distinct_from).toEqual([SUMMARIZE]);
+  });
+
+  it("leaves no distinct_from when a step names none, so it serializes as before", () => {
+    const checked = setDistinctFrom(CHECKING, CHECK, [SUMMARIZE]);
+    const cleared = setDistinctFrom(checked, CHECK, []);
+
+    expect(step(cleared, CHECK)).not.toHaveProperty("distinct_from");
+    expect(cleared).toEqual(CHECKING);
+    expect(distinctFromOf(step(DOCUMENT, SUMMARIZE))).toEqual([]);
+  });
+
+  it("names none for a tool step, which asks no model", () => {
+    expect(setDistinctFrom(CHECKING, PICK, [SUMMARIZE])).toEqual(CHECKING);
+  });
+
+  it("forgets a removed step in every step that must differ from it", () => {
+    const checked = setDistinctFrom(setDistinctFrom(CHECKING, CHECK, [SUMMARIZE]), SECOND_CHECK, [
+      SUMMARIZE,
+      CHECK,
+    ]);
+    const removed = removeStep(checked, SUMMARIZE);
+
+    expect(step(removed, CHECK)).not.toHaveProperty("distinct_from");
+    expect(step(removed, SECOND_CHECK).distinct_from).toEqual([CHECK]);
   });
 });
