@@ -307,3 +307,9 @@
   color: var(--muted);
   font-size: 0.8125rem;
 }
+
+.hint {
+  margin: 0.4rem 0 0;
+  color: var(--faint);
+  font-size: 0.75rem;
+}

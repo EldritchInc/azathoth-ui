@@ -9,6 +9,8 @@ import {
   CHILD_ID,
   LAYERED_DOCUMENT,
   MAPPING_DOCUMENT,
+  DISTINCT_REVIEW_DOCUMENT,
+  DISTINCT_TRIAGE_DOCUMENT,
   REVIEW_DOCUMENT,
   TRIAGE_DOCUMENT,
   uuid,
@@ -289,6 +291,14 @@ describe("WorkflowSteps", () => {
     expect(within(merge).queryByText("Prompt", { selector: "summary" })).toBeNull();
   });
 
+  it("shows the steps each must run on a model other than, both ways", () => {
+    show(DISTINCT_REVIEW_DOCUMENT);
+
+    expect(step("Summarize review")).toHaveTextContent("On a model other thanReview security");
+    expect(step("Review security")).toHaveTextContent("On a model other thanSummarize review");
+    expect(step("merge_reviews")).not.toHaveTextContent("On a model other than");
+  });
+
   it("shows when a step runs only on a condition, and marks the result", () => {
     show(REVIEW_DOCUMENT);
     const summary = step("Summarize review");
@@ -373,6 +383,21 @@ describe("WorkflowSteps and the chosen step", () => {
 
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.getByLabelText("Address")).toHaveTextContent(/^\?revision=2$/);
+  });
+
+  it("names in the inspector the steps it must run on a model other than, each moving there", () => {
+    show(DISTINCT_TRIAGE_DOCUMENT, "/?step=polish");
+
+    const inspector = screen.getByRole("complementary", { name: "Step: Polish answer" });
+
+    expect(inspector).toHaveTextContent("On a model other thanDraft bug reply");
+    expect(inspector).toHaveTextContent("Neither runs on the other's model");
+
+    fireEvent.click(within(inspector).getByRole("button", { name: "Draft bug reply" }));
+
+    expect(screen.getByRole("complementary", { name: "Step: Draft bug reply" })).toHaveTextContent(
+      "On a model other thanPolish answer",
+    );
   });
 
   it("ignores a step its workflow does not have", () => {

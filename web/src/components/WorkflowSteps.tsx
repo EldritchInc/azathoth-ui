@@ -81,6 +81,17 @@ function Step({
             </ul>
           </Fact>
         )}
+        {step.distinctTitles.length > 0 && (
+          <Fact term="On a model other than">
+            <ul className={styles.chips}>
+              {step.distinctTitles.map((name, index) => (
+                <li key={`${String(index)}-${name}`} className={styles.chip}>
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </Fact>
+        )}
         {step.conditions.length > 0 && (
           <Fact term="Runs only when">
             {step.conditions.map((condition, index) => (

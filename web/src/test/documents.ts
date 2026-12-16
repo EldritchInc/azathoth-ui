@@ -455,3 +455,19 @@ export const VALID_DOCUMENT: JsonObject = {
   ],
   result: { producer_step_id: uuid(12), name: "summary" },
 };
+
+/** The review workflow, its summary run on a model other than its security review's. */
+export const DISTINCT_REVIEW_DOCUMENT = {
+  ...REVIEW_DOCUMENT,
+  steps: REVIEW_DOCUMENT.steps.map((step) =>
+    step.id === "step-summary" ? { ...step, distinct_from: ["step-review"] } : step,
+  ),
+};
+
+/** The triage workflow, its polish run on a model other than its bug reply's draft. */
+export const DISTINCT_TRIAGE_DOCUMENT = {
+  ...TRIAGE_DOCUMENT,
+  steps: TRIAGE_DOCUMENT.steps.map((step) =>
+    step.id === "polish" ? { ...step, distinct_from: ["draft-bug"] } : step,
+  ),
+};

@@ -15,6 +15,7 @@ import { asList, asObject } from "./editing";
 import {
   BENCHMARK_DOCUMENT,
   CHILD_ID,
+  DISTINCT_REVIEW_DOCUMENT,
   LAYERED_DOCUMENT,
   MAPPING_DOCUMENT,
   REVIEW_DOCUMENT,
@@ -24,6 +25,17 @@ import {
 
 describe("describeWorkflow", () => {
   const view = describeWorkflow(REVIEW_DOCUMENT);
+
+  it("names the steps each must run on a model other than, both ways and by title", () => {
+    const [review, merge, summary] = describeWorkflow(DISTINCT_REVIEW_DOCUMENT).steps;
+
+    expect(review?.distinctFrom).toEqual(["step-summary"]);
+    expect(review?.distinctTitles).toEqual(["Summarize review"]);
+    expect(summary?.distinctFrom).toEqual(["step-review"]);
+    expect(summary?.distinctTitles).toEqual(["Review security"]);
+    expect(merge?.distinctFrom).toEqual([]);
+    expect(view.steps.every((step) => step.distinctFrom.length === 0)).toBe(true);
+  });
 
   it("names the workflow a step runs, the input naming it, and its settings in words", () => {
     const [mapper] = describeWorkflow(MAPPING_DOCUMENT).steps;
