@@ -385,13 +385,19 @@ export function addStep(
  * Returns the document without a step. What named it is kept, as near to
  * working as it can be: steps no longer depend on it, its conditions go, an
  * input or the result read from it reads its name from the context instead,
- * and a step's prompt keeps every binding.
+ * a step's prompt keeps every binding, and no step must differ from it.
  */
 export function removeStep(document: JsonObject, id: string): JsonObject {
   const fromIt = (value: JsonValue | undefined): boolean =>
     asText(asObject(value).producer_step_id) === id;
   const steps = stepsOf(document)
     .filter((step) => idOf(step) !== id)
+    .map((step) =>
+      withDistinctFrom(
+        step,
+        distinctFromOf(step).filter((each) => each !== id),
+      ),
+    )
     .map((step) => ({
       ...step,
       depends_on: asList(step.depends_on).filter((each) => each !== id),
@@ -671,6 +677,72 @@ export function setReplay(
       ? rest
       : { ...rest, replay: { slots: replay.slots, scope: replay.scope } };
   });
+}
+
+// Distinct models.
+
+/** Returns whether a step asks a model: a tool step runs a tool, and asks none. */
+export function asksModel(step: JsonObject): boolean {
+  return !isObject(asObject(step.specification).requirement);
+}
+
+/**
+ * Returns the steps a step names as ones whose model it must never run on
+ * (Azathoth's ADR 0171), in the order it names them.
+ */
+export function distinctFromOf(step: JsonObject): string[] {
+  return asList(step.distinct_from).filter((each): each is string => typeof each === "string");
+}
+
+/**
+ * Returns the steps whose model a step must never run on, in the
+ * workflow's order: those it names, and those naming it. Distinctness
+ * holds both ways, whichever step names the other, as Azathoth reads it.
+ */
+export function distinctSteps(document: JsonObject, id: string): string[] {
+  const steps = stepsOf(document);
+  const named = new Set(distinctFromOf(steps.find((step) => idOf(step) === id) ?? {}));
+
+  return steps
+    .map(idOf)
+    .filter(
+      (each) =>
+        each !== id &&
+        (named.has(each) ||
+          distinctFromOf(steps.find((step) => idOf(step) === each) ?? {}).includes(id)),
+    );
+}
+
+/** Returns the steps that name a step as one they must differ from, in the workflow's order. */
+export function namingSteps(document: JsonObject, id: string): string[] {
+  return stepsOf(document)
+    .filter((step) => idOf(step) !== id && distinctFromOf(step).includes(id))
+    .map(idOf);
+}
+
+function withDistinctFrom(step: JsonObject, named: readonly string[]): JsonObject {
+  return named.length === 0 ? without(step, "distinct_from") : { ...step, distinct_from: named };
+}
+
+/**
+ * Returns the document with the steps a step names as ones it must differ
+ * from changed, each once and never itself. Naming none leaves no
+ * `distinct_from`, so the step serializes as before. A tool step asks no
+ * model, and names none.
+ */
+export function setDistinctFrom(
+  document: JsonObject,
+  id: string,
+  named: readonly string[],
+): JsonObject {
+  return updateStep(document, id, (step) =>
+    asksModel(step)
+      ? withDistinctFrom(
+          step,
+          [...new Set(named)].filter((each) => each !== id),
+        )
+      : step,
+  );
 }
 
 /** Returns the document with what a step does when it fails for the last time changed. */

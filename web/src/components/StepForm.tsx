@@ -49,7 +49,12 @@ import {
   type ReplayScope,
   type ReplaySettings,
   type Source,
+  asksModel,
+  distinctFromOf,
+  namingSteps,
+  setDistinctFrom,
 } from "../editing";
+import { DISTINCT_HINT } from "../documents";
 import {
   formatConstant,
   formatPath,
@@ -1464,6 +1469,65 @@ function Conditions({
   );
 }
 
+// The steps whose model it never runs on.
+
+/**
+ * The workflow's other steps that ask a model, each checked when this step
+ * must run on a model other than its (Azathoth's ADR 0171). A step that
+ * names this one is checked and locked here, since it holds both ways and
+ * is changed on the step that names it. Checking none leaves no
+ * `distinct_from`, so the step serializes as before.
+ */
+function Distinct({ editing }: { readonly editing: Editing }) {
+  const { id, step, document, change } = editing;
+  const named = distinctFromOf(step);
+  const naming = namingSteps(document, id);
+  const others = stepsOf(document).filter((each) => idOf(each) !== id && asksModel(each));
+
+  return (
+    <Section title="Run on a model other than">
+      {others.length === 0 ? (
+        <span className={styles.hint}>No other step asks a model.</span>
+      ) : (
+        <>
+          <fieldset className={styles.checks}>
+            <legend className="visually-hidden">Steps it never shares a model with</legend>
+            {others.map((other) => {
+              const otherId = idOf(other);
+              const mine = named.includes(otherId);
+              const theirs = !mine && naming.includes(otherId);
+
+              return (
+                <label key={otherId} className={styles.check}>
+                  <input
+                    type="checkbox"
+                    checked={mine || theirs}
+                    disabled={theirs}
+                    onChange={(event) => {
+                      const { checked } = event.target;
+
+                      change((current) =>
+                        setDistinctFrom(
+                          current,
+                          id,
+                          checked ? [...named, otherId] : named.filter((each) => each !== otherId),
+                        ),
+                      );
+                    }}
+                  />
+                  {titleOf(other)}
+                  {theirs && <span className={styles.hint}>it names this step</span>}
+                </label>
+              );
+            })}
+          </fieldset>
+          <span className={styles.hint}>{DISTINCT_HINT}</span>
+        </>
+      )}
+    </Section>
+  );
+}
+
 // What it does when it fails.
 
 /** What each scope a step replays in means, as the editor offers them. */
@@ -1701,6 +1765,7 @@ export function StepForm({
       <About editing={editing} prompt={prompt} />
       {prompt && <Prompt editing={editing} choices={choices} />}
       {prompt && <Model editing={editing} />}
+      {!tool && <Distinct editing={editing} />}
       {tool && <Tool editing={editing} />}
       {!tool && <Replaying editing={editing} />}
       <Inputs editing={editing} choices={choices} />

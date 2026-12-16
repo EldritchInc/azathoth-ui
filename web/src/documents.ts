@@ -101,6 +101,13 @@ export interface StepView {
   readonly attempts: number | null;
   readonly onFailure: string | null;
   readonly calls: readonly CallView[];
+  /**
+   * The steps whose model it must never run on, by id, in the workflow's
+   * order: those it names and those naming it (Azathoth's ADR 0171).
+   */
+  readonly distinctFrom: readonly string[];
+  /** Those steps by their titles, in the same order. */
+  readonly distinctTitles: readonly string[];
 }
 
 /**
@@ -179,6 +186,13 @@ const SETTING_WORDS: readonly (readonly [string, (value: number) => string])[] =
   ["child_timeout_seconds", (value) => `${String(value)} s each`],
   ["budget_seconds", (value) => `${String(value)} s in all`],
 ];
+
+/**
+ * What the editor says of steps that must run on models of their own
+ * (Azathoth's ADR 0171), wherever it shows them.
+ */
+export const DISTINCT_HINT =
+  "Neither runs on the other's model, whichever names the other. The same model at another effort is the same model.";
 
 /** What a step naming the process runtime says of where each child runs (ADR 0022). */
 export const ISOLATED_WORDS = "each in its own process";
@@ -356,6 +370,15 @@ export function describeWorkflow(document: Record_): WorkflowView {
     }
   };
 
+  const named = new Map(steps.map((step) => [text(step.id) ?? "", texts(step.distinct_from)]));
+  const distinctFrom = (id: string): string[] =>
+    [...named.keys()].filter(
+      (other) =>
+        other !== "" &&
+        other !== id &&
+        ((named.get(id) ?? []).includes(other) || (named.get(other) ?? []).includes(id)),
+    );
+
   return {
     id: text(record(document.metadata)?.id),
     steps: steps.map((step): StepView => {
@@ -411,6 +434,8 @@ export function describeWorkflow(document: Record_): WorkflowView {
               ? "fails the workflow"
               : failure.replaceAll("_", " "),
         calls: callsOf(step),
+        distinctFrom: distinctFrom(text(step.id) ?? ""),
+        distinctTitles: distinctFrom(text(step.id) ?? "").map(titleOf),
       };
     }),
     result: text(record(document.result)?.name),

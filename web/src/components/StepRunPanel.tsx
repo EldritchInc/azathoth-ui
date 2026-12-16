@@ -6,7 +6,8 @@ import styles from "./StepRunPanel.module.css";
 
 /**
  * What the run being shown did with one step: where it is, how long it
- * took and how often it was tried, what it ran on and measured, where an
+ * took and how often it was tried, what it ran on and measured, the models
+ * it passed over for steps it must run on a model other than, where an
  * answer it replayed came from, what it returned and added, and every
  * attempt that failed. A step tried alone is
  * shown the same way, under a `heading` of its own.
@@ -59,6 +60,14 @@ export function StepRunPanel({
             </div>
           ))}
         </dl>
+      )}
+      {run.passedOver.length > 0 && (
+        <p className={styles.passed}>
+          Passed over {run.passedOver.join(", ")}:{" "}
+          {run.passedOver.length === 1
+            ? "a step it must not share a model with took it."
+            : "steps it must not share a model with took them."}
+        </p>
       )}
       {origin !== null && (
         <p className={styles.replayed}>

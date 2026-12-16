@@ -1,6 +1,12 @@
 import { use, type ReactNode } from "react";
 
-import { describeWorkflow, middleEllipsis, type CallView, type StepView } from "../documents";
+import {
+  describeWorkflow,
+  DISTINCT_HINT,
+  middleEllipsis,
+  type CallView,
+  type StepView,
+} from "../documents";
 import { stepNode, type GraphNode, type WorkflowGraph } from "../graph";
 import { connections, type Connection } from "../paths";
 import { useDetail } from "../queries";
@@ -338,6 +344,22 @@ export function StepInspector({
         </Section>
       )}
       <Joined title="Leads to" joined={to} leading onSelect={onSelect} />
+      {step.distinctFrom.length > 0 && (
+        <Section title="On a model other than">
+          <ul className={styles.chips}>
+            {step.distinctFrom.map((other) => {
+              const differs = titles.get(stepNode(other));
+
+              return (
+                <li key={other}>
+                  {differs === undefined ? other : <NodeName node={differs} onSelect={onSelect} />}
+                </li>
+              );
+            })}
+          </ul>
+          <p className={styles.hint}>{DISTINCT_HINT}</p>
+        </Section>
+      )}
       {step.needs.length > 0 && (
         <Section title="Its model needs">
           <ul className={styles.chips}>

@@ -975,3 +975,59 @@ describe("StepForm's failing", () => {
     expect(step()).toMatchObject({ retry_policy: { max_attempts: 1 } });
   });
 });
+
+describe("StepForm's distinct models", () => {
+  const CHECK = uuid(13);
+  const CHECKING = setStepName(
+    addStep(VALID_DOCUMENT, "prompt", { step: CHECK }, [SUMMARIZE]),
+    CHECK,
+    "Check",
+  );
+
+  it("names the other steps that ask a model, and runs on a model other than those checked", () => {
+    const { step } = open(CHECK, CHECKING);
+    const summarize = screen.getByRole("checkbox", { name: "Summarize" });
+
+    expect(screen.queryByRole("checkbox", { name: "json_select" })).toBeNull();
+    expect(summarize).not.toBeChecked();
+    expect(
+      screen.getByText(/Neither runs on the other's model, whichever names the other/),
+    ).toBeVisible();
+
+    fireEvent.click(summarize);
+
+    expect(step().distinct_from).toEqual([SUMMARIZE]);
+    expect(summarize).toBeChecked();
+
+    fireEvent.click(summarize);
+
+    expect(step()).not.toHaveProperty("distinct_from");
+  });
+
+  it("shows a step that names this one checked and locked, as it holds both ways", () => {
+    open(SUMMARIZE, {
+      ...CHECKING,
+      steps: stepsOf(CHECKING).map((each) =>
+        each.id === CHECK ? { ...each, distinct_from: [SUMMARIZE] } : each,
+      ),
+    });
+
+    const check = screen.getByRole("checkbox", { name: /^Check/ });
+
+    expect(check).toBeChecked();
+    expect(check).toBeDisabled();
+    expect(screen.getByText("it names this step")).toBeVisible();
+  });
+
+  it("says when no other step asks a model", () => {
+    open(SUMMARIZE);
+
+    expect(screen.getByText("No other step asks a model.")).toBeVisible();
+  });
+
+  it("offers nothing to a tool step, which asks no model", () => {
+    open(SELECT, CHECKING);
+
+    expect(screen.queryByText("Run on a model other than")).toBeNull();
+  });
+});

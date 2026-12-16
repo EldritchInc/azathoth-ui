@@ -316,6 +316,12 @@ export interface RunStepDetail {
   readonly output: unknown;
   readonly values: Readonly<Record<string, unknown>>;
   readonly failures: readonly StepFailure[];
+  /**
+   * The models it preferred to the one it ran on, which steps it must run on
+   * a model other than took first (Azathoth's ADR 0171). An instance before
+   * Azathoth 1.8 says nothing of it.
+   */
+  readonly passed_over?: readonly string[];
 }
 
 /** `GET /api/runs/{run_id}`: one kept run with its input, its result and each step. */
@@ -887,7 +893,10 @@ export function isRunStepDetail(value: unknown): value is RunStepDetail {
     (value.metrics === null || isStepMetrics(value.metrics)) &&
     isRecord(value.values) &&
     Array.isArray(value.failures) &&
-    value.failures.every(isStepFailure)
+    value.failures.every(isStepFailure) &&
+    (value.passed_over === undefined ||
+      (Array.isArray(value.passed_over) &&
+        value.passed_over.every((model) => typeof model === "string")))
   );
 }
 

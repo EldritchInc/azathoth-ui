@@ -174,6 +174,15 @@ each child is kept apart, so one that fails badly can't take the workflow
 down with it. A step that keeps them apart says so after its call's
 settings, "each in its own process"
 ([ADR 0022](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0022-where-a-steps-child-workflows-run.md)).
+A step that asks a model can be kept off the models of others, as a check
+should be kept off the model whose work it checks: under "Run on a model
+other than", check the steps it must never share a model with. It holds
+both ways, so a step that names this one shows checked and locked, "it
+names this step", and the same model at another effort is the same model.
+Its card and details say "On a model other than" those steps, the
+Production tab names them beside its models, and a step that ran on a
+model other than its first says which it "Passed over"
+([ADR 0023](https://github.com/EldritchInc/azathoth-ui/blob/main/docs/adrs/0023-steps-that-run-on-models-of-their-own.md)).
 Setup names every provider Azathoth knows, whether it is on, the variables
 it reads, never what they hold, and its guide; it lists the models served
 from your own hardware, `local/...` and `ollama/...`, with their efforts and

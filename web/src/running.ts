@@ -304,6 +304,8 @@ export interface StepRun {
   readonly output: unknown;
   /** Each attempt that failed, once they are known. */
   readonly failures: readonly StepFailure[];
+  /** The models it preferred to the one it ran on, which steps it must differ from took. */
+  readonly passedOver: readonly string[];
 }
 
 /** Returns what a live run's events say of one step so far. */
@@ -323,6 +325,7 @@ export function liveStepRun(progress: Progress, step: string, ended: boolean): S
     hasOutput: false,
     output: null,
     failures: [],
+    passedOver: [],
   };
 }
 
@@ -341,6 +344,7 @@ export function keptStepRun(detail: RunStepDetail | undefined): StepRun {
     hasOutput: detail?.status === "executed",
     output: detail?.output ?? null,
     failures: detail?.failures ?? [],
+    passedOver: detail?.passed_over ?? [],
   };
 }
 
