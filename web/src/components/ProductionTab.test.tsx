@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import type { Permissions } from "../permissions";
 import type { InstanceScope } from "../scope";
-import { WORKFLOW_DETAIL, WORKFLOW_HISTORY } from "../test/documents";
+import { addStep, setDistinctFrom, setStepName } from "../editing";
+import { uuid, VALID_DOCUMENT, WORKFLOW_DETAIL, WORKFLOW_HISTORY } from "../test/documents";
 import { SERVER, urlOf, type Answers } from "../test/instances";
 import {
   FIRST_PROMOTION,
@@ -16,6 +17,7 @@ import {
   PRODUCTION_REVISIONS,
   ROLLBACK,
   SECOND_PROMOTION,
+  STEP_MODELS,
   SUCCEEDED,
 } from "../test/production";
 import { renderAt } from "../test/render";
@@ -141,6 +143,25 @@ describe("the Production tab", () => {
     expect(now.getByText(/Rolled back to/)).toBeVisible();
     expect(now.getByText("openrouter/acme/large")).toBeVisible();
     expect(now.getByText("then openrouter/acme/small:free")).toBeVisible();
+  });
+
+  it("names the steps a step must run on a model other than, as its revision says", async () => {
+    const checked = setDistinctFrom(
+      setStepName(addStep(VALID_DOCUMENT, "prompt", { step: uuid(13) }), uuid(13), "Check"),
+      uuid(13),
+      [STEP_MODELS.step_id],
+    );
+
+    open({
+      answers: {
+        ...inProduction(),
+        [`/api/workflows/${ID}?revision=1`]: [200, { ...WORKFLOW_DETAIL, document: checked }],
+      },
+    });
+
+    const now = within(await screen.findByRole("region", { name: "In production" }));
+
+    expect(await now.findByText("on a model other than Check")).toBeVisible();
   });
 
   it("lists every production revision, newest first, the active one marked", async () => {

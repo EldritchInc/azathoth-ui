@@ -51,4 +51,41 @@ describe("StepRunPanel", () => {
     expect(screen.queryByText(/Replayed from/)).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it("names the models a step passed over for steps it must not share a model with", () => {
+    renderAt(
+      <StepRunPanel
+        run={{ ...executed(METRICS), passedOver: ["openrouter/acme/huge"] }}
+        title="Check it"
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Check it in this run" })).toHaveTextContent(
+      "Passed over openrouter/acme/huge: a step it must not share a model with took it.",
+    );
+  });
+
+  it("names several models passed over together, and none when it took its first", () => {
+    renderAt(
+      <StepRunPanel
+        run={{
+          ...executed(METRICS),
+          passedOver: ["openrouter/acme/huge", "openrouter/acme/medium"],
+        }}
+        title="Check it"
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        "Passed over openrouter/acme/huge, openrouter/acme/medium: steps it must not share a model with took them.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("says nothing of models passed over when it passed over none", () => {
+    renderAt(<StepRunPanel run={executed(METRICS)} title="Label it" />);
+
+    expect(screen.queryByText(/Passed over/)).toBeNull();
+  });
 });

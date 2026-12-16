@@ -6,9 +6,11 @@ import type {
   ProductionRevisionSummary,
   ProductionStepModels,
 } from "../api/types";
+import { describeWorkflow } from "../documents";
 import { callerName, INVOCATION_STATUS_NAMES } from "../invocations";
 import { modelPath } from "../models";
 import {
+  useDetail,
   useProduction,
   useProductionChange,
   useProductionRevisions,
@@ -40,27 +42,56 @@ function shortId(id: string): string {
   return id.slice(0, 8);
 }
 
-/** Each prompt step's models, in the order production tries them. */
-function StepModels({ steps }: { readonly steps: readonly ProductionStepModels[] }) {
+/**
+ * Each prompt step's models, in the order production tries them, and the
+ * steps it must run on a model other than, as the revision in production
+ * names them (Azathoth's ADR 0171).
+ */
+function StepModels({
+  steps,
+  workflow,
+  revision,
+}: {
+  readonly steps: readonly ProductionStepModels[];
+  readonly workflow: string;
+  readonly revision: number | null;
+}) {
+  const detail = useDetail("workflows", { id: workflow }, revision, {
+    enabled: revision !== null && steps.length > 0,
+  });
+  const views = new Map(
+    (detail.data === undefined ? [] : describeWorkflow(detail.data.document).steps).map((view) => [
+      view.id,
+      view,
+    ]),
+  );
+
   if (steps.length === 0) {
     return <p className={styles.quiet}>No prompt steps: it runs on its tools alone.</p>;
   }
 
   return (
     <ul className={styles.models}>
-      {steps.map((step) => (
-        <li key={step.step_id}>
-          <span className={styles.step} title={step.step_id}>
-            Step {shortId(step.step_id)}
-          </span>
-          <code className={styles.model}>{step.primary}</code>
-          {step.substitutes.map((substitute) => (
-            <span key={substitute} className={styles.substitute}>
-              then {substitute}
+      {steps.map((step) => {
+        const differs = views.get(step.step_id)?.distinctTitles ?? [];
+
+        return (
+          <li key={step.step_id}>
+            <span className={styles.step} title={step.step_id}>
+              Step {shortId(step.step_id)}
             </span>
-          ))}
-        </li>
-      ))}
+            <code className={styles.model}>{step.primary}</code>
+            {step.substitutes.map((substitute) => (
+              <span key={substitute} className={styles.substitute}>
+                then {substitute}
+              </span>
+            ))}
+            {differs.length > 0 && (
+              <span className={styles.substitute}>on a model other than {differs.join(", ")}</span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -186,7 +217,13 @@ export function ProductionTab({
             ? "Every caller of this workflow gets its latest revision from now on, on the models a run here chooses."
             : "Production runs that revision again, exactly as it ran:"}
         </p>
-        {target !== null && <StepModels steps={target.steps} />}
+        {target !== null && (
+          <StepModels
+            steps={target.steps}
+            workflow={target.workflow_id}
+            revision={target.workflow_revision}
+          />
+        )}
         <div className={styles.buttons}>
           <ActionButton
             action="promote"
@@ -310,7 +347,11 @@ export function ProductionTab({
                 </>
               )}
             </dl>
-            <StepModels steps={state.steps} />
+            <StepModels
+              steps={state.steps}
+              workflow={state.workflow_id}
+              revision={state.workflow_revision}
+            />
           </>
         )}
       </section>

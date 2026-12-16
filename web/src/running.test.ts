@@ -284,6 +284,14 @@ describe("the guards", () => {
     expect(
       isRunDetail({ ...RUN_DETAIL, steps: [{ ...SELECTED, failures: [{ attempt: 1 }] }] }),
     ).toBe(false);
+    expect(
+      isRunDetail({
+        ...RUN_DETAIL,
+        steps: [{ ...SELECTED, passed_over: ["openrouter/acme/large"] }],
+      }),
+    ).toBe(true);
+    expect(isRunDetail({ ...RUN_DETAIL, steps: [{ ...SELECTED, passed_over: [7] }] })).toBe(false);
+    expect(isRunDetail({ ...RUN_DETAIL, steps: [{ ...SELECTED, passed_over: "x" }] })).toBe(false);
     expect(isRunSummary({ ...RUN_SUMMARY, invocation_id: 7 })).toBe(false);
     expect(isRunResult(RUN_RESULT)).toBe(true);
     expect(isRunResult({ ...RUN_RESULT, succeeded: "yes" })).toBe(false);
@@ -348,6 +356,20 @@ describe("a step's run", () => {
         true,
       ),
     ).toMatchObject({ state: "stopped", message: "Reading" });
+  });
+
+  it("keeps the models a kept step passed over, and none from an instance that says nothing", () => {
+    const [selected] = RUN_DETAIL.steps;
+
+    expect(
+      keptStepRun(
+        selected === undefined
+          ? undefined
+          : { ...selected, passed_over: ["openrouter/acme/large"] },
+      ).passedOver,
+    ).toEqual(["openrouter/acme/large"]);
+    expect(keptStepRun(selected).passedOver).toEqual([]);
+    expect(keptStepRun(undefined).passedOver).toEqual([]);
   });
 
   it("is what a kept run says of it, and never reached when it says nothing", () => {
